@@ -45,13 +45,17 @@ function show(title,html){
   modal.showModal()
   modal.querySelector('input')?.focus()
 }
-const rules=()=>show('今晚谁买单？',`
+let currentRules={version:'1.0.0',minPlayers:2,maxPlayers:6,initialCoins:3,dicePerPlayer:3,loss:1,nextStarter:'loser'}
+const rules=()=>{
+ const spec=state?.rules||currentRules
+ show('今晚谁买单？',`
  <ol>
- <li><strong>摇骰</strong>　每人 3 枚金币，每轮自动摇出 3 颗暗骰。看好自己的骰子，猜猜全桌的点数。</li>
- <li><strong>叫骰</strong>　比如「3 个 5」表示全桌至少有 3 颗 5 点。所有点数只算本身，1 点也一样。</li>
+ <li><strong>摇骰</strong>　每人 ${spec.initialCoins} 枚金币，每轮自动摇出 ${spec.dicePerPlayer} 颗暗骰。看好自己的骰子，猜猜全桌的点数。</li>
+ <li><strong>叫骰</strong>　比如「2 个 5」表示全桌至少有 2 颗 5 点。所有点数只算本身，1 点也一样。</li>
  <li><strong>加码或质疑</strong>　顺着座位轮流叫。数量增加时点数随意，数量相同则点数要更大。也可以质疑上家，立即开盅。</li>
- <li><strong>开盅</strong>　够数（含刚好）则质疑者扣 1 枚，否则上家扣 1 枚。输家下轮先叫，最先归零的人今晚买单！</li>
- </ol><p>金币仅用于游戏计分。房主负责开局和开始下一轮。</p>`+button('close','知道了','gold wide'))
+ <li><strong>开盅</strong>　够数（含刚好）则质疑者扣 ${spec.loss} 枚，否则上家扣 ${spec.loss} 枚。${spec.nextStarter==="winner"?"赢家":"输家"}下轮先叫，最先归零的人今晚买单！</li>
+ </ol><p>规则 v${spec.version} · ${spec.minPlayers}～${spec.maxPlayers} 人。金币仅用于游戏计分。房主负责开局和开始下一轮。</p>`+button('close','知道了','gold wide'))
+}
 const params=new URLSearchParams(location.search)
 let code=params.get('room')||'',token=sessionStorage['seat'+code],state,locked=false,serial=0,choice
 function entry(join,room=''){
@@ -95,7 +99,11 @@ async function request(type,args={}) {
       toast(d.error);return
     }
     if(d.left) return clearSeat()
-    if(!d.code) return
+    if(type==='ping'&&d.rules){
+      currentRules=d.rules
+      $('#capacity').textContent=d.rules.minPlayers+'–'+d.rules.maxPlayers+' 人'
+    }
+    if(!d.code)return
     if(d.token) {
       token=d.token;code=d.code
       sessionStorage['seat'+code]=token
@@ -146,6 +154,7 @@ const who=s=>esc(state.players.find(p=>p.seat===s)?.name)
 function render(){
   document.body.classList.add('inside');$('#home').hidden=true;$('#room').hidden=false
   const {players,host,me,phase,turn,bid,round,result}=state
+  const spec=state.rules||currentRules
   const owner=host===me,lobby=phase==='lobby',mine=turn===me
   const bot=players.some(p=>p.bot)
   $('#bar').innerHTML='<div>房间号 <strong>'+code+'</strong></div>'+button('invite',icon('link')+'邀请朋友','purple')+button('exit','离开','plain')
@@ -157,13 +166,13 @@ function render(){
     </div>`).join('')
   let message='', controls=''
   if(lobby){
-    const ready=players.length>=2&&players.every(p=>p.online)
-    message='等待开局 · '+players.length+' / 6 人'
+    const ready=players.length>=spec.minPlayers&&players.every(p=>p.online)
+    message='等待开局 · '+players.length+' / '+spec.maxPlayers+' 人'
     controls=owner?button('start','开始游戏','gold wide',!ready)+
-      '<p>'+(ready?'人齐了就开桌吧':players.length===1?'邀请一位朋友，或让猫店长陪你试一局':'等待掉线玩家回来')+'</p>'+
-      (bot||players.length<6?button('bot',bot?'请猫店长休息':'+ 添加猫店长陪玩','plain'):''):'<p>等待房主开始游戏…</p>'
+      '<p>'+(ready?'人齐了就开桌吧':players.length<spec.minPlayers?'还差 '+(spec.minPlayers-players.length)+' 人开局':'等待掉线玩家回来')+'</p>'+
+      (bot||players.length<spec.maxPlayers?button('bot',bot?'请猫店长休息':'+ 添加猫店长陪玩','plain'):''):'<p>等待房主开始游戏…</p>'
   }else if(result){
-    message=phase==='end'?'今晚 '+who(result.loser)+' 买单！':who(result.loser)+' 输了本轮，金币 −1'
+    message=phase==='end'?'今晚 '+who(result.loser)+' 买单！':who(result.loser)+' 输了本轮，金币 −'+(result.lost??spec.loss)
     controls=`<p>${who(result.caller)} 质疑了 ${who(bid.seat)} 的「${bid.n} 个 ${bid.f}」<br>全桌有 <strong>${result.total} 个 ${bid.f} 点</strong>，质疑${result.total<bid.n?'成功':'失败'}</p>`+
       (owner?(phase==='end'?button('reset','返回大厅 · 再来一局','gold wide'):button('next','下一轮','gold wide')):'<p>等待房主继续…</p>')
   }else{
@@ -175,14 +184,14 @@ function render(){
       controls+='<div id="picker"></div>'
     }
   }
-  $('#table').innerHTML=`<div class="title">今晚谁买单？ ${lobby?'':'· 第 '+round+' 轮'}</div><h2>${message}</h2>
+  $('#table').innerHTML=`<div class="title">今晚谁买单？ · 规则 v${spec.version} ${lobby?'':'· 第 '+round+' 轮'}</div><h2>${message}</h2>
     <div class="seats">${seats}</div><div class="controls">${controls}</div>
     ${!lobby&&phase!=='end'&&owner?button('cancel','结束本局','plain cancel'):''}`
   if($('#picker')) picker()
 }
 function picker(){
   const {bid,players}=state,{n,f}=choice
-  const min=bid?bid.n+Number(bid.f===6):1,max=players.length*3
+  const min=bid?bid.n+Number(bid.f===6):1,max=players.length*(state.rules||currentRules).dicePerPlayer
   const must=min>max
   $('#picker').innerHTML=(must?'<p>已叫到最大，只能质疑</p>':
     '<div class="amount">'+button('less','−','purple',n<=min)+'<b>'+n+' 个</b>'+button('more','+','purple',n>=max)+'</div>'+
