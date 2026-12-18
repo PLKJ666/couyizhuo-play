@@ -7,21 +7,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>凑一桌 · 今晚谁买单？</title>
-<link rel="icon" href="die.svg?v=1.3.0">
-<link rel="preload" href="pixel.woff2?v=1.3.0" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1.3.0">
-<script src="app.js?v=1.3.0" defer></script><script src="voice.js?v=1.3.0" defer></script>
+<link rel="icon" href="die.svg?v=1.4.0">
+<link rel="preload" href="pixel.woff2?v=1.4.0" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=1.4.0">
+<script src="app.js?v=1.4.0" defer></script><script src="voice.js?v=1.4.0" defer></script>
 </head>
 <body>
 <div class="scene" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header>
- <div class="logo"><img src="die.svg?v=1.3.0" alt="">凑一桌</div>
+ <div class="logo"><img src="die.svg?v=1.4.0" alt="">凑一桌</div>
  <nav><button id="audio" data-do="audio" aria-label="关闭音效"></button><button data-do="rules"><span data-icon="book"></span>游戏规则</button></nav>
 </header>
 <main>
 <section id="home">
+ <div class="gameTabs" aria-label="选择游戏">
+   <button data-do="dice" aria-pressed="true"><i data-icon="dice"></i>今晚谁买单</button>
+   <button data-do="plastic" aria-pressed="false"><i data-icon="cards"></i>塑料友情</button>
+ </div>
  <h1>今晚谁<span>买单?</span></h1>
- <div class="meta"><span><i data-icon="people"></i><span id="capacity">2–6 人</span></span><b></b><span><i data-icon="clock"></i>约 8 分钟</span><b></b><span><i data-icon="dice"></i>吹牛骰子</span></div>
+ <div class="meta"><span><i data-icon="people"></i><span id="capacity">2–6 人</span></span><b></b><span><i data-icon="clock"></i><span id="duration">约 8 分钟</span></span><b></b><span><span id="genre"><i data-icon="dice"></i>吹牛骰子</span></span></div>
  <div class="actions">
   <button class="big gold" data-do="create"><i data-icon="plus"></i>创建房间</button>
   <button class="big violet" data-do="join"><i data-icon="enter"></i>加入房间</button>
@@ -36,7 +40,7 @@
  </div>
 </section>
 </main>
-<footer><span id="status" role="status">连接中…</span><span id="version">v1.3.0</span></footer>
+<footer><span id="status" role="status">连接中…</span><span id="version">v1.4.0</span></footer>
 <dialog><div id="content"></div><button class="close" data-do="close" aria-label="关闭"><i data-icon="close"></i></button></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

@@ -1,9 +1,9 @@
-@font-face{font-family:Pixel;src:url(pixel.woff2?v=1.3.0) format('woff2');font-display:swap}
+@font-face{font-family:Pixel;src:url(pixel.woff2?v=1.4.0) format('woff2');font-display:swap}
 *{box-sizing:border-box}
 :root{--cream:#fff3d6;--gold:#ffca54;--muted:#c5b4d1;--dark:#170d24;color-scheme:dark}
 body{margin:0;min-height:100svh;display:flex;flex-direction:column;background:#160c20;color:var(--cream);font:16px/1.5 "Microsoft YaHei","PingFang SC",sans-serif}
 [hidden]{display:none!important}
-.scene{position:fixed;z-index:-2;inset:0;background:linear-gradient(0deg,#10081d73,transparent 17%),url(night.png?v=1.3.0) center/100% 100% no-repeat;image-rendering:pixelated}
+.scene{position:fixed;z-index:-2;inset:0;background:linear-gradient(0deg,#10081d73,transparent 17%),url(night.png?v=1.4.0) center/100% 100% no-repeat;image-rendering:pixelated}
 .scene i{position:absolute;top:28%;left:57%;background:#fff2aa;width:16px;aspect-ratio:1;clip-path:polygon(40% 0,60% 0,60% 34%,72% 34%,72% 42%,100% 42%,100% 60%,60% 60%,60% 100%,40% 100%,40% 60%,0 60%,0 42%,40% 42%);animation:glint 3.8s steps(5) infinite}
 .scene i:nth-child(2){top:69%;left:66%;animation-delay:-1.3s;width:12px}
 .scene i:nth-child(3){top:21%;left:89%;animation-delay:-2.7s}
@@ -108,7 +108,7 @@ input::placeholder{color:#a993b7}
 #home{width:45vw;margin-left:4vw}h1{font-size:7.8vw}
 }
 @media(max-width:760px),(max-aspect-ratio:1/1){
-.scene{background:linear-gradient(transparent 32%,#160c20 54%),url(night.png?v=1.3.0) 90% top/auto 54% no-repeat}
+.scene{background:linear-gradient(transparent 32%,#160c20 54%),url(night.png?v=1.4.0) 90% top/auto 54% no-repeat}
 .scene i{display:none}
 header{padding:19px 5vw 0}.logo{font-size:24px;gap:7px;text-shadow:0 2px #6e3442,1px 3px #170d24}.logo img{width:30px}
 nav{gap:8px}nav button{font-size:14px;padding:0 10px;min-height:39px;gap:6px}nav svg{width:18px}#audio{width:39px}
@@ -126,7 +126,7 @@ dialog{padding:24px 18px}
 }
 @media(max-width:360px){.meta{font-size:13px}.die{width:28px;height:28px}#bar svg{display:none}}
 @media(max-height:540px) and (orientation:landscape){
-.scene{background:linear-gradient(90deg,#160c2077,transparent),url(night.png?v=1.3.0) center/100% 100% no-repeat}
+.scene{background:linear-gradient(90deg,#160c2077,transparent),url(night.png?v=1.4.0) center/100% 100% no-repeat}
 #home{margin:15px 0 15px 4vw;width:40vw}h1{font-size:7vw}.meta{font-size:12px;gap:1vw;margin:15px auto}.big{min-height:45px;font-size:18px}.actions{gap:10px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -140,3 +140,45 @@ dialog{padding:24px 18px}
 
 .shown{flex-wrap:wrap}
 @media(max-width:500px){.shown .die{width:23px;height:23px;padding:3px}.shown{gap:4px}}
+
+.office .scene{background-image:linear-gradient(0deg,#10081d73,transparent 17%),url(office.webp?v=1.4.0)}
+.gameTabs{margin:0 auto 3.7vh;background:#190e27e8;border:2px solid #80546b;padding:4px;border-radius:10px;display:inline-flex;gap:3px}
+.gameTabs button{padding:0 clamp(9px,1.3vw,26px);border-radius:6px;font-size:clamp(14px,1.2vw,22px);color:#e3cde4;gap:6px}
+.gameTabs svg{width:1.2em}.gameTabs [aria-pressed=true]{color:#351926;background:#ffce68;box-shadow:inset 0 -3px #d08041}
+.swap{margin:14px auto 0;color:#ffd59a}
+.office #room{width:min(94vw,790px)}
+.office .title{color:#ffcd9b}
+.office #table{padding-block:15px}
+.ledger,.ticker,.goal,.officeRow,details{font-size:14px;overflow-wrap:anywhere}
+.ledger{background:#153c3d;color:#91f8cf;padding:7px;border:1px solid #3d8776;border-radius:6px}
+.ledger b{font:23px Pixel;vertical-align:middle}.risk{color:#ffb299;background:#532336;border-color:#ce6066}
+.ticker{margin:8px auto;color:#e8ccbf}
+.crew,.papers{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+.coworker{flex:1;min-width:95px;background:#382442;padding:6px;border:1px solid #563557;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+.coworker.active{background:#603349;border-color:var(--gold)}
+.coworker b{display:block}.coworker small{margin-left:5px}
+.goal{margin:12px auto;background:#301c3d;border-left:3px solid var(--gold);padding:7px}
+.office h2{margin:10px auto;font-size:25px}
+.papers{margin:13px auto}
+.paper{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;max-width:166px;background:#fff1ce;box-shadow:inset 0 0 0 3px #fff3cf,inset 0 0 0 5px var(--ink),0 4px #9d635a;padding:11px 8px;color:#362033;border-radius:7px;border:2px solid #160b20;min-height:155px}
+.paper:disabled{opacity:.85}
+.paper svg,.paper small{color:var(--ink)}.paper svg{width:32px;height:32px}.paper b{font:21px Pixel}
+.paper span{font-size:13px;min-height:3em;font-weight:600}.paper small{font-size:12px}
+.suit-mint{--ink:#116752}.suit-rose{--ink:#b02d45}.suit-blue{--ink:#255f95}.suit-gold{--ink:#99520b}
+.paper.chosen,.paper.chosen:enabled:hover{transform:translateY(-6px);outline:3px solid #ffc94c}
+.officeRow{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;flex-wrap:wrap}
+.chip{min-height:38px;background:#412957;border-radius:6px;border:1px solid #84658c;padding:6px 12px;overflow-wrap:anywhere}
+.chip.chosen{border-color:var(--gold);color:var(--gold);background:#57313c}
+.score{display:grid;grid-template-columns:1fr auto;text-align:left;background:#382442;margin:6px auto;padding:9px 14px;overflow-wrap:anywhere;border-radius:6px}.score small{grid-column:1/-1}
+details{margin-top:10px;color:#dac1de}summary{cursor:pointer;padding:6px}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+.office .scene{background-image:linear-gradient(transparent 27%,#160c20 53%),url(office.webp?v=1.4.0);background-position:center,88% top}
+.gameTabs{margin-bottom:2.8vh}.gameTabs button{min-height:36px}
+}
+@media(max-width:610px){
+.crew,.papers{gap:6px}.coworker{min-width:28%;font-size:13px;padding:4px}
+.papers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.paper{display:grid;grid-template-columns:auto 1fr;max-width:none;min-height:105px;gap:1px 5px;padding:9px}
+.paper b{font-size:18px}.paper svg{width:21px;height:21px}.paper small,.paper span{grid-column:1/-1}.paper span{font-size:12px;min-height:0}
+.office .moves button{font-size:15px}.ledger,.ticker,.goal,.officeRow{font-size:13px}.ledger b{font-size:18px}.chip{padding:5px 8px}
+}

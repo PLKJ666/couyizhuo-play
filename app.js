@@ -1,6 +1,7 @@
 const roomApi=document.querySelector('meta[name=room-api]')?.content || '/api'
 const $=s=>document.querySelector(s)
 const paths={
+  cards:'M9 5h11v16H9zM5 18 2 4l12-2M14.5 10l2.5 3-2.5 3-2.5-3z',
   people:'M8 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M1 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2M16 4q6 3 0 7m2 4q5 1 5 6',
   clock:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6v6l4 2',
   dice:'M5 3h14l2 2v14l-2 2H5l-2-2V5zM8 8h.4M12 12h.4M16 16h.4',
@@ -45,9 +46,26 @@ function show(title,html){
   modal.showModal()
   modal.querySelector('input')?.focus()
 }
-let currentRules={version:'1.0.0',minPlayers:2,maxPlayers:6,initialCoins:3,dicePerPlayer:3,loss:1,nextStarter:'loser'}
+let currentRules={game:'dice',version:'1.0.0',minPlayers:2,maxPlayers:6,initialCoins:3,dicePerPlayer:3,loss:1,nextStarter:'loser'}
+const catalog={dice:currentRules,plastic:{game:'plastic',version:'1.0.0',minPlayers:3,maxPlayers:6,rounds:4,handSize:4,rescue:4,cashOut:3,goalBonus:4,rentPerSeat:1,overhead:2}}
+function pick(game){
+  currentRules=catalog[game]
+  const office=game==='plastic'
+  document.body.classList.toggle('office',office)
+  document.title='凑一桌 · '+(office?'塑料友情':'今晚谁买单？')
+  for(const b of document.querySelectorAll('.gameTabs button'))b.setAttribute('aria-pressed',b.dataset.do===game)
+  $('h1').innerHTML=office?'塑料<span>友情</span>':'今晚谁<span>买单?</span>'
+  $('#capacity').textContent=currentRules.minPlayers+'–'+currentRules.maxPlayers+' 人'
+  $('#duration').textContent=office?'约 15 分钟':'约 8 分钟'
+  $('#genre').innerHTML=office?icon('cards')+'心机卡牌':icon('dice')+'吹牛骰子'
+}
 const rules=()=>{
  const spec=state?.rules||currentRules
+ if(spec.game==='plastic')return show('塑料友情',
+   '<ol><li><strong>保住公司</strong>　共 '+spec.rounds+' 个季度。每人出一次牌，扣除开支（每人 '+spec.rentPerSeat+' 加固定费用 '+spec.overhead+'）。公司现金一旦归零，全员落败。</li>'+
+   '<li><strong>轮流出牌</strong>　从 '+spec.handSize+' 张手牌中选一张，按牌面指定同事，打出后补牌。也能弃掉任意一张换公司 +2，不触发牌面效果。</li>'+
+   '<li><strong>两选一</strong>　每局只有一次技能机会。出牌时可先为公司融资 +'+spec.rescue+'，或为自己兑现 +'+spec.cashOut+'。</li>'+
+   '<li><strong>秘密目标</strong>　结算达成目标，额外获得 '+spec.goalBonus+' 奖金。公司存活时，奖金合计最高者胜出，可以并列。</li></ol><p>规则 v'+spec.version+' · '+spec.minPlayers+'～'+spec.maxPlayers+' 人 · 奖金仅用于计分</p>'+button('close','知道了','gold wide'))
  show('今晚谁买单？',`
  <ol>
  <li><strong>摇骰</strong>　每人 ${spec.initialCoins} 枚金币，每轮自动摇出 ${spec.dicePerPlayer} 颗暗骰。看好自己的骰子，猜猜全桌的点数。</li>
@@ -69,7 +87,7 @@ function entry(join,room=''){
     const name=e.target.nick.value.trim()
     if(!name) return toast('请填写昵称')
     localStorage.nick=name
-    request(join?'join':'create',{name,code:e.target.code?.value})
+    request(join?'join':'create',{name,code:e.target.code?.value,game:currentRules.game})
   }
 }
 function connection(ok) {
@@ -100,8 +118,8 @@ async function request(type,args={}) {
     }
     if(d.left) return clearSeat()
     if(type==='ping'&&d.rules){
-      currentRules=d.rules
-      $('#capacity').textContent=d.rules.minPlayers+'–'+d.rules.maxPlayers+' 人'
+      Object.assign(catalog,d.games||{dice:d.rules})
+      pick(currentRules.game)
     }
     if(!d.code)return
     if(d.token) {
@@ -112,6 +130,7 @@ async function request(type,args={}) {
       schedulePoll()
     }
     const before=state
+    if(before?.rules.game!==d.rules.game){pick(d.rules.game);modal.close()}
     state=d;window.talk?.sync(d)
     if(before?.rev!==d.rev || d.token) {
       if(before && d.result && !before.result) tone([580,430,320])
@@ -156,8 +175,10 @@ function render(){
   const {players,host,me,phase,turn,bid,round,result}=state
   const spec=state.rules||currentRules
   const owner=host===me,lobby=phase==='lobby',mine=turn===me
-  const bot=players.some(p=>p.bot)
+  const bots=players.filter(p=>p.bot).length,office=spec.game==='plastic'
   $('#bar').innerHTML='<div>房间号 <strong>'+code+'</strong></div>'+button('invite',icon('link')+'邀请朋友','purple')+button('exit','离开','plain')
+  const switcher=owner&&(lobby||phase==='end')?button('switchGame','换玩 · '+(office?'今晚谁买单':'塑料友情'),'purple swap'):''
+  if(office&&!lobby)return renderOffice(switcher)
   const seats=players.map((p,i)=>`<div class="seat ${p.seat===turn?'active':''}">
     <div class="seatname"><span class="portrait c${p.seat}">${i+1}</span><b>${esc(p.name)}${p.seat===me?'（我）':''}</b></div>
     <small>${!p.online?'已掉线':p.bot?'陪玩':p.seat===host?'房主':lobby?'已入座':'桌友'}</small>
@@ -170,7 +191,8 @@ function render(){
     message='等待开局 · '+players.length+' / '+spec.maxPlayers+' 人'
     controls=owner?button('start','开始游戏','gold wide',!ready)+
       '<p>'+(ready?'人齐了就开桌吧':players.length<spec.minPlayers?'还差 '+(spec.minPlayers-players.length)+' 人开局':'等待掉线玩家回来')+'</p>'+
-      (bot||players.length<spec.maxPlayers?button('bot',bot?'请猫店长休息':'+ 添加猫店长陪玩','plain'):''):'<p>等待房主开始游戏…</p>'
+      (bots<2&&players.length<spec.maxPlayers?button('addBot',bots?'+ 再加一位陪玩':'+ 添加猫店长陪玩','plain'):'')+
+      (bots?button('removeBot','请一位陪玩休息','plain'):''):'<p>等待房主开始游戏…</p>'
   }else if(result){
     message=phase==='end'?'今晚 '+who(result.loser)+' 买单！':who(result.loser)+' 输了本轮，金币 −'+(result.lost??spec.loss)
     controls=`<p>${who(result.caller)} 质疑了 ${who(bid.seat)} 的「${bid.n} 个 ${bid.f}」<br>全桌有 <strong>${result.total} 个 ${bid.f} 点</strong>，质疑${result.total<bid.n?'成功':'失败'}</p>`+
@@ -184,8 +206,8 @@ function render(){
       controls+='<div id="picker"></div>'
     }
   }
-  $('#table').innerHTML=`<div class="title">今晚谁买单？ · 规则 v${spec.version} ${lobby?'':'· 第 '+round+' 轮'}</div><h2>${message}</h2>
-    <div class="seats">${seats}</div><div class="controls">${controls}</div>
+  $('#table').innerHTML=`<div class="title">${office?"塑料友情":"今晚谁买单？"} · 规则 v${spec.version} ${lobby?'':'· 第 '+round+' 轮'}</div><h2>${message}</h2>
+    <div class="seats">${seats}</div><div class="controls">${controls}${switcher}</div>
     ${!lobby&&phase!=='end'&&owner?button('cancel','结束本局','plain cancel'):''}`
   if($('#picker')) picker()
 }
@@ -207,6 +229,9 @@ document.addEventListener('click',e=>{
   if(act==='audio'){sound=!sound;localStorage.sound=sound?'on':'off';audio()}
   tone([480])
   if(act==='audio')return
+  if(act==='dice'||act==='plastic')return pick(act)
+  if(act==='switchGame')return request(act,{game:state.rules.game==='plastic'?'dice':'plastic'})
+  if(act.startsWith('card-')||act.startsWith('target-')||act.startsWith('skill-')||act==='playCard'||act==='work')return officeClick(act)
   if(act==='rules')return rules()
   if(act==='close')return modal.close()
   if(act==='create'||act==='join')return entry(act==='join',code)
@@ -222,7 +247,7 @@ document.addEventListener('click',e=>{
     return picker()
   }
   modal.close()
-  if(act.startsWith('remove'))return request('drop',{seat:Number(act.slice(6))})
+  if(act.startsWith('remove')&&act!=='removeBot')return request('drop',{seat:Number(act.slice(6))})
   request(act,act==='bid'?choice:{})
 })
 $('#speak').onsubmit=e=>{e.preventDefault();request('chat',{text:$('#speak input').value})}
@@ -235,7 +260,67 @@ async function poll(){
   if(!locked)await request(token?'state':'ping')
   schedulePoll()
 }
+if(params.get('game')==='plastic')pick('plastic')
 if(code&&!token)entry(true,code)
 poll()
 
 
+
+let turnDraft={}
+function officeClick(act){
+  if(locked||state.turn!==state.me||state.phase!=='play')return
+  const [op,value]=act.split('-')
+  if(op==='card'){
+    turnDraft.id=Number(value)
+    delete turnDraft.target
+  }else if(op==='target')turnDraft.target=Number(value)
+  else if(op==='skill')turnDraft.skill=turnDraft.skill===value?undefined:value
+  else {
+    const {id,target,skill}=turnDraft
+    return request('playCard',act==='work'?{id,skill,mode:'work'}:{id,target,skill})
+  }
+  render()
+}
+const suits={mint:['绿','创收','M2 17h20M4 13l5-5 4 3 7-8M14 3h6v6'],gold:['黄','福利','M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C0 8 7-3 12 9C24 8 17-3 12 9'],blue:['蓝','协作','M3 4h18v13H3zM3 4l9 7 9-7M8 21h8'],rose:['红','心机','M13 2 4 14h7l-1 8 10-13h-8z']}
+function renderOffice(switcher){
+  const {company:c,players,me,host,turn,round,rules:s,result,rev}=state
+  const self=players.find(p=>p.seat===me),mine=turn===me,owner=host===me
+  if(turnDraft.rev!==rev||turnDraft.room!==code)turnDraft={rev,room:code}
+  const card=self.hand.find(x=>x.id===turnDraft.id)
+  const selected=yes=>yes?' chosen':''
+  const badges=players.map(p=>`<div class="coworker ${turn===p.seat?'active':''}">
+    <b>${esc(p.name)}${p.seat===me?' · 我':''}</b>
+    <span class="coins">${p.money}</span> <small>${p.count} 张${p.shield?' · 盾 '+p.shield:''}</small>
+    ${p.online?'':owner?button('drop'+p.seat,'移出','plain'):'掉线'}</div>`).join('')
+  const objective=self.objective
+  const hand=self.hand.map(x=>{
+    const [color,category,path]=suits[x.color]
+    return button('card-'+x.id,`<small>${color} · ${category}</small>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${path}"/></svg>
+      <b>${x.name}</b><span>${x.text}</span>`,'paper suit-'+x.color+selected(x===card),!mine)
+  }).join('')
+  const targets=card?.target?'<div class="officeRow">选同事 '+players.filter(p=>p!==self).map(p=>button('target-'+p.seat,esc(p.name),'chip'+selected(p.seat===turnDraft.target))).join('')+'</div>':''
+  const skills=self.skill?'<div class="officeRow">技能 · 限一次'+
+    button('skill-rescue','融资 +'+s.rescue,'chip'+selected(turnDraft.skill==='rescue'))+
+    button('skill-cashOut','兑现 +'+s.cashOut,'chip'+selected(turnDraft.skill==='cashOut'))+'</div>':'<small>本局技能已用完</small>'
+  const actions=!mine?'':skills+targets+'<div class="moves">'+button('work','弃牌 · 公司 +2','violet',!card)+
+    button('playCard',card?'打出 · '+card.name:'请选一张牌','gold',!card||card.target&&turnDraft.target===undefined)+'</div>'
+  let content
+  if(result){
+    content='<h2>'+(result.bankrupt?'公司倒闭，大家一起失业！':result.winners.map(who).join('、')+' 获胜！')+'</h2>'+
+      result.ranking.map(row=>`<div class="score"><b>${who(row.seat)}</b><strong>${row.total} 奖金</strong>
+      <small>${row.objective.name} · ${row.objective.text} · ${result.bankrupt?'破产无奖励':row.bonus?'达成 +'+row.bonus:'未达成'}</small></div>`).join('')+
+      (owner?button('reset','返回大厅 · 再来一局','gold wide')+switcher:'<p>等待房主继续…</p>')
+  }else{
+    content=`<div class="crew">${badges}</div>
+    <div class="goal"><strong>秘密目标 · ${objective.name}</strong>　${objective.text}　${objective.met?'✓ 当前达成':'达成 +'+s.goalBonus}</div>
+    <h2>${mine?'轮到你了':'等待 '+who(turn)+' 出牌'}</h2>
+    <div class="papers">${hand}</div>${actions}`
+  }
+  $('#table').innerHTML=`<div class="title">塑料友情 · 第 ${round} / ${s.rounds} 季度 · v${s.version}</div>
+    <div class="ledger ${c.cash<=c.rent?'risk':''}">公司现金 <b>${c.cash}</b>　季末开支 −${c.rent}　我的奖金 <b>${self.money}</b></div>
+    <div class="ticker">${esc(c.log[0]||'公司现金归零，全员出局。活到最后，奖金最高者胜！')}</div>
+    ${content}
+    <details><summary>公司动态 · 牌堆 ${state.pile} / 弃牌 ${state.discard}</summary>${c.log.map(x=>'<div>'+esc(x)+'</div>').join('')}</details>
+    ${owner&&!result?button('cancel','结束本局','plain cancel'):''}`
+}
