@@ -1,0 +1,169 @@
+// Server-generated legal actions are the only moves this client can submit.
+let plan={}
+function handleAdventure(act){
+  if(!state?.board||locked)return
+  const {step}=state.board
+  if(step!==plan.step)return
+  if(act.startsWith('go-')){
+    const key=act.slice(3)
+    if(state.options.some(x=>x.key===key)){
+      plan.justProbed=key.startsWith('probe-')
+      tone([410,630])
+      return request('choose',{step,key})
+    }
+    return
+  }
+  if(act==='confirm'&&plan.key)return handleAdventure('go-'+plan.key)
+  if(act.startsWith('select-'))plan.key=act.slice(7)
+  if(act.startsWith('role-')){
+    plan.role=act.slice(5)
+    const opts=state.options.filter(x=>x.role===plan.role)
+    plan.key=opts.length===1?opts[0].key:null
+  }
+  if(act==='private')plan.secret=!plan.secret
+  if(act.startsWith('tile-')){
+    plan.tool='lay';plan.slot=Number(act.slice(5));plan.mask=state.players.find(x=>x.seat===state.me).hand[plan.slot]
+    plan.key=null
+  }
+  if(act==='rotate'){
+    plan.mask=((plan.mask<<1)&15)|(plan.mask>>3)
+    plan.key=null
+  }
+  if(act==='probe'||act==='blast'||act==='lay'){
+    plan.tool=act;plan.key=null
+  }
+  if(act==='auto'){
+    const legal=state.options.find(x=>x.mask&&x.slot===plan.slot)||state.options.find(x=>x.mask)
+    if(legal){plan.mask=legal.mask;plan.slot=legal.slot;plan.key=null;plan.tool='lay'}
+  }
+  tone([490])
+  render()
+}
+function actionCard(x,selected){
+  return button('tbl-select-'+x.key,'<b>'+esc(x.label)+'</b><small>'+esc(x.hint)+'</small>','option'+(selected?' picked':''))
+}
+function sendChoice(label,off=false){
+  return button('tbl-confirm',esc(label),'gold submitTurn',off)
+}
+function fusePanel(b,me,opts){
+  const danger=b.count?Math.round(100*b.bombs/b.count):0
+  const active=opts.length>0,bury=b.stage==='bury'
+  const action=opts.map(x=>button('tbl-go-'+x.key,'<b>'+esc(x.label)+'</b><small>'+esc(x.hint)+'</small>',
+    'option '+(x.key==='draw'?'drawNow':''))).join('')
+  return `<div class="fuseDesk">
+    <div><small>剩余牌堆</small><strong>${b.count} 张</strong><span>其中 ${b.bombs} 颗炸弹</span></div>
+    <div class="drawDeck"><b>?</b></div>
+    <div><small>炸弹占比</small><strong>${danger}%</strong><span>上次 · ${esc(b.last||'未抽牌')}</span></div>
+  </div>
+  ${me.peek?.length?'<div class="secretPanel">仅你可见 · 从牌顶开始　'+me.peek.map(esc).join(' → ')+'</div>':''}
+  ${active?'<div class="callout">'+(bury?'防爆服已消耗 · 选择藏回的位置':'抽牌前可以使用道具')+'</div><div class="pickrow">'+action+'</div>':''}`
+}
+function voyagePanel(b,me,opts){
+  const selected=opts.find(x=>x.key===plan.key)
+  const route=b.route.map((x,i)=>'<span class="'+(typeof x==='number'?'treasure':'storm')+'">'+
+    (typeof x==='number'?(i===0?'启航 ':'宝箱 ')+x:esc(x))+'</span>').join('')
+  return `<div class="seaDesk">
+    <div class="seaStats"><div>船上<strong>${me.loot} 金</strong></div><div>独返悬赏<strong>${b.bounty} 金</strong></div><div>沉船风险<strong>${b.danger}%</strong></div></div>
+    <div class="route">${route}</div>
+    <small>预警 · ${b.risks.map(esc).join(' / ')||'暂时安全'}　同一灾害再现即沉船</small>
+  </div>
+  ${opts.length?'<div class="pickrow">'+opts.map(x=>actionCard(x,x===selected)).join('')+'</div>'+
+    sendChoice(selected?'锁定 · '+selected.label:'请选择航向',!selected):
+    state.result?'':'<div class="secretPanel">'+(!me.sailing?'你已返航，金库安全。等待本航次结束。':'你的选择已锁定 · '+(me.mine==='port'?'返航':'继续探险'))+'</div>'}
+  ${b.report?'<div class="report">'+(b.summary?'<b>'+esc(b.summary)+'</b><br>':'')+'上次揭晓 · '+b.report.map(x=>who(x.seat)+' '+esc(x.decision)).join('　')+'</div>':''}`
+}
+const sigils={regent:'♛',knight:'♜',spy:'♞',envoy:'⚜',oracle:'✧',bard:'♫'}
+function courtPanel(b,me,opts){
+  const roleName=id=>b.roles.find(x=>x[0]===id)?.[1]
+  const cards=b.roles.map(([id,name,hint])=>{
+    const unavailable=me.used.includes(id)
+    return button('tbl-role-'+id,'<span>'+sigils[id]+'</span><b>'+esc(name)+'</b><small>'+(unavailable?'已出场':esc(hint))+'</small>',
+      'option courtCard'+(id===b.favor?' favored':'')+(plan.role===id?' picked':''),unavailable||!opts.length)
+  }).join('')
+  const targets=opts.filter(x=>x.role===plan.role&&x.target!==null)
+  const selected=opts.find(x=>x.key===plan.key)
+  const choices=targets.map(x=>button('tbl-select-'+x.key,who(x.target),'chip'+(selected===x?' chosen':''))).join('')
+  const locked=me.mine?.split('-')
+  return `${state.result?'':'<div class="courtDesk">本轮受宠　<b>'+sigils[b.favor]+' '+esc(roleName(b.favor))+'</b>　额外 +'+state.rules.config.favorBonus+' 声望</div>'}
+    ${opts.length?'<div class="courtPack">'+cards+'</div>'+(choices?'<div class="targets">指定对象 '+choices+'</div>':'')+
+       sendChoice(selected?'秘密派出 · '+selected.label:targets.length?'请选择对象':'选择一位廷臣',!selected):locked&&!state.result?
+       '<div class="secretPanel">已锁定 · '+esc(roleName(locked[0]))+(locked[1]?' → '+who(Number(locked[1])):'')+'</div>':''}
+    ${b.report?'<div class="report"><b>第 '+(state.result?state.round:state.round-1)+' 轮揭晓</b>'+
+     b.report.map(x=>'<div class="edict"><span>'+who(x.seat)+' · '+esc(roleName(x.role))+(x.target!==null?' → '+who(x.target):'')+' '+x.notes.map(esc).join(' ')+'</span><strong>'+(x.gain>=0?'+':'')+x.gain+'</strong></div>').join('')+'</div>':''}
+  `
+}
+const shaft=(mask)=>'<svg class="shaft" viewBox="0 0 40 40" aria-hidden="true">'+[12,7,2].map((width,i)=>
+  '<path stroke="'+['#271a25','#ffbd68','#774339'][i]+'" stroke-width="'+width+'" fill="none" d="'+['M20 21V0','M19 20H40','M20 19V40','M21 20H0'].filter((_,j)=>mask&(1<<j)).join(' ')+'"/>').join('')+'<circle cx="20" cy="20" r="4" fill="#ffe6a8"/></svg>'
+function minePanel(b,me,opts){
+  const valid=opts.filter(x=>plan.tool==='lay'?x.slot===plan.slot&&x.mask===plan.mask:x.key.startsWith(plan.tool+'-'))
+  const selected=opts.find(x=>x.key===plan.key)
+  const coords=i=>'ABCDEFG'[i%7]+(Math.floor(i/7)+1)
+  const role=me.spy?'黑心矿工 · 阻止通矿':'勘探队 · 接通金门'
+  const grid=b.cells.map((v,i)=>{
+    const gate=[6,20,34].includes(i)
+    const dest=valid.find(x=>x.cell===i)
+    const survey=plan.secret&&me.survey[i]
+    const shown=b.revealed[i]||survey
+    const mark=gate?esc(shown||'?'):i===14?'起':v?shaft(v):dest?.mask?shaft(dest.mask):'·'
+    return '<button aria-label="'+coords(i)+(dest?' '+esc(dest.label):'')+'" class="mineCell'+
+      (gate?' gate':'')+(b.latest===i?' recent':'')+(v&&!b.connected.includes(i)?' lost':'')+
+      (shown==='金'?' rich':'')+(dest?' legal':'')+(selected?.cell===i?' marked':'')+'" '+
+      (dest?'data-do="tbl-select-'+dest.key+'"':'disabled')+'>'+mark+'</button>'
+  }).join('')
+  const tiles=me.hand.map((tile,i)=>button('tbl-tile-'+i,shaft(plan.slot===i?plan.mask:tile),
+    'tile'+(plan.tool==='lay'&&plan.slot===i&&opts.length?' chosen':''),!opts.length)).join('')
+  const canLay=opts.some(x=>x.mask)
+  const hint=plan.tool==='probe'?'选择一扇矿门':plan.tool==='blast'?'选择要拆的矿道':
+    valid.length?'点亮起的格子预览落点':'这个朝向没有落点，换牌或旋转试试'
+  const secret=Object.entries(me.survey).map(([key,value])=>coords(+key)+' · '+esc(value)).join('')
+  return `<div class="mineTop"><b>矿灯 · 剩 ${b.left} 步</b>${button('tbl-private',plan.secret?'收起身份':'查看身份','chip')}</div>
+    ${plan.secret?'<div class="secretPanel">'+role+(secret?'　探测结果 '+secret:'')+'</div>':''}
+    <div class="mineGrid">${grid}</div>
+    <small>亮路连通入口 · 暗路已断开 · 黑心矿工 ${b.spies} 人</small>
+    ${opts.length?'<div class="tileRow">'+tiles+button('tbl-rotate','旋转 ↻','chip',plan.tool!=='lay')+button('tbl-auto','找落点','chip',!canLay)+'</div>'+
+      '<div class="targets">'+button('tbl-probe','探门 ×'+me.probe,'chip'+(plan.tool==='probe'?' chosen':''),!opts.some(x=>x.key.startsWith('probe-')))+
+      button('tbl-blast','拆路 ×'+me.blast,'chip'+(plan.tool==='blast'?' chosen':''),!opts.some(x=>x.key.startsWith('blast-')))+
+      button('tbl-select-skip-'+plan.slot,'弃换所选','chip',plan.tool!=='lay')+'</div>'+
+      sendChoice(selected?'确认'+selected.label+(selected.cell===undefined?'':' · '+coords(selected.cell)):hint,!selected):state.result?'':'<div class="tileRow">你的手牌 '+tiles+'</div>'}`
+}
+function renderAdventure(switcher){
+  const {board:b,players,phase,me,turn,round,result,host,options:opts,rules:s}=state
+  const player=players.find(x=>x.seat===me),mine=!!opts.length,owner=me===host
+  const mode=s.layout
+  if(plan.step!==b.step){
+    const start=opts.find(x=>x.mask)
+    plan={step:b.step,slot:start?.slot||0,mask:start?.mask||player.hand?.[0],tool:'lay',secret:mode==='mine'&&player.probe===0&&plan.justProbed===true}
+  }
+  const locked=players.filter(p=>p.locked).length
+  const active=players.filter(p=>p.sailing!==false).length
+  const title={fuse:'第 '+round+' 轮',voyage:'航次 '+round+' / '+s.config.voyages,court:'朝会 '+round+' / '+s.config.councils,mine:'第 '+round+' 轮'}[mode]
+  const status=result?esc(result.reason):turn===null?
+    (mine?'请暗选':'等待其他玩家')+' · '+locked+'/'+active+' 已锁定':turn===me?'轮到你了':'轮到 '+who(turn)
+  const seats=players.map(p=>{
+    const stats={
+      fuse:'♥ '+p.life+'　★ '+p.stars+'　盾 '+p.armor,
+      voyage:'金库 '+p.bank+' · '+(p.sailing?'在船 '+p.loot:'已返航'),
+      court:'声望 '+p.prestige+' · 已派 '+(p.used?.length||0),
+      mine:result?(p.spy?'黑心矿工':'勘探队'):'探 '+p.probe+' · 拆 '+p.blast
+    }[mode]
+    const done=p.locked&&!result
+    const past=mode==='court'&&p.used.length?'<div class="past">'+p.used.map(id=>sigils[id]).join(' ')+'</div>':''
+    return '<div class="coworker '+(p.seat===turn?'active':'')+'"><b>'+esc(p.name)+(me===p.seat?' · 我':'')+(done?' ✓':'')+'</b><small>'+stats+'</small>'+past+
+      (!p.online?owner?button('drop'+p.seat,'移出离线玩家','plain'):'已掉线':'')+'</div>'
+  }).join('')
+  const panel={fuse:fusePanel,voyage:voyagePanel,court:courtPanel,mine:minePanel}[mode](b,player,opts)
+  const scores=result?.ranking?.map(x=>'<div class="edict"><b>'+who(x.seat)+'</b><strong>'+(x.total<0?'出局':x.total+({court:' 声望',voyage:' 金',fuse:' 分'}[mode]))+'</strong></div>').join('')||''
+  const finish=result?'<div class="finalTable"><h2>'+result.winners.map(who).join('、')+' 获胜！</h2>'+scores+
+    (owner?button('reset','返回大厅 · 再来一局','gold wide')+switcher:'<small>等待房主继续</small>')+'</div>':''
+  const log=b.log.map(x=>'<div>'+esc(x)+'</div>').join('')
+  const wasOpen=$('#table details')?.open
+  $('#table').innerHTML=`<section class="adventure ${mode}">
+    <div class="title">${esc(s.title)} · ${title} · v${s.version}</div>
+    <h2 aria-live="polite">${status}</h2>
+    <div class="crew">${seats}</div>
+    <div class="ticker">${esc(b.log[0])}</div>
+    ${panel}${finish}
+    <details ${wasOpen?'open':''}><summary>对局记录 · ${b.log.length}</summary>${log}</details>
+    ${owner&&!result?button('cancel','结束本局','plain cancel'):''}
+    </section>`
+}

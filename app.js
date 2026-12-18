@@ -65,7 +65,7 @@ function renderHall(games){
   const focus=params.get('game')
   const list=Object.values(catalog).sort((a,b)=>Number(b.game===focus)-Number(a.game===focus))
   $('#library').innerHTML=list.map(s=>`<article class="poster">
-    <div class="cover ${s.cover}">${s.cover==='chase'?'<canvas width="192" height="104" aria-hidden="true"></canvas>':''}
+    <div class="cover ${s.cover} art-${s.game}">${s.cover==='chase'?'<canvas width="192" height="104" aria-hidden="true"></canvas>':''}
       <b>${esc(s.genre)}</b></div>
     <div class="blurb">
       <h2>${esc(s.title)}</h2>
@@ -164,6 +164,7 @@ async function request(type,args={}) {
     if(before?.rules.game!==d.rules.game){pick(d.rules);modal.close()}
     state=d;window.talk?.sync(d)
     if(before?.rev!==d.rev || d.token) {
+      if(d.options?.length&&!before?.options?.length&&d.turn===null)tone([510,700])
       if(before && d.result && !before.result) tone([580,430,320])
       if(d.phase==='play' && d.turn===d.me && before?.turn!==d.turn) tone([660,880])
       render()
@@ -209,6 +210,7 @@ function render(){
   const bots=players.filter(p=>p.bot).length,office=describe(spec).layout==='cards'
   $('#bar').innerHTML='<div>房间号 <strong>'+code+'</strong></div>'+button('invite',icon('link')+'邀请朋友','purple')+button('exit','离开','plain')
   const switcher=owner&&(lobby||phase==='end')?button('switchGame','换个游戏','purple swap'):''
+  if(state.board&&!lobby)return renderAdventure(switcher)
   if(office&&!lobby)return renderOffice(switcher)
   const seats=players.map((p,i)=>`<div class="seat ${p.seat===turn?'active':''}">
     <div class="seatname"><span class="portrait c${p.seat}">${i+1}</span><b>${esc(p.name)}${p.seat===me?'（我）':''}</b></div>
@@ -226,11 +228,11 @@ function render(){
       (bots?button('removeBot','请一位陪玩休息','plain'):''):'<p>等待房主开始游戏…</p>'
   }else if(result){
     message=phase==='end'?who(result.loser)+(spec.schema===2?' '+esc(spec.flow.loserText):' 今晚买单！'):who(result.loser)+' 输了本轮，金币 −'+(result.lost??spec.loss)
-    controls=`<p>${who(result.caller)} 质疑了 ${who(bid.seat)} 的「${bid.n} 个 ${bid.f}」<br>全桌有 <strong>${result.total} 个 ${bid.f} 点</strong>，质疑${(result.matched===false||result.matched===undefined&&result.total<bid.n)?'成功':'失败'}</p>`+
+    controls=(spec.flow?.wild?'<div class="wildBanner">本轮计入 '+(bid.f===spec.flow.wild?'所有 '+bid.f+' 点':bid.f+' 点与万能 '+spec.flow.wild+' 点')+'</div>':'')+`<p>${who(result.caller)} 质疑了 ${who(bid.seat)} 的「${bid.n} 个 ${bid.f}」<br>全桌有 <strong>${result.total} 个${spec.flow?.wild?'匹配点数':' '+bid.f+' 点'}</strong>，质疑${(result.matched===false||result.matched===undefined&&result.total<bid.n)?'成功':'失败'}</p>`+
       (owner?(phase==='end'?button('reset','返回大厅 · 再来一局','gold wide'):button('next','下一轮','gold wide')):'<p>等待房主继续…</p>')
   }else{
     message=mine?'轮到你了':'等待 '+who(turn)+' 叫骰'
-    controls='<div class="bid">'+(bid?who(bid.seat)+' 叫了 <strong>'+bid.n+' 个</strong> '+die(bid.f):'本轮还没人叫骰')+'</div>'+
+    controls=(spec.flow?.wild?'<div class="wildBanner">'+die(spec.flow.wild)+' 万能点 · 叫 1 时只数 1</div>':'')+'<div class="bid">'+(bid?who(bid.seat)+' 叫了 <strong>'+bid.n+' 个</strong> '+die(bid.f):'本轮还没人叫骰')+'</div>'+
       '<div class="hand">我的暗骰 '+players.find(p=>p.seat===me).dice.map(f=>die(f)).join('')+'</div>'
     if(mine){
       choice={n:bid?bid.n+Number(bid.f===6):1,f:bid?bid.f%6+1:1}
@@ -257,6 +259,7 @@ function confirmAction(act,title,label){
 document.addEventListener('click',e=>{
   const act=e.target.closest('[data-do]')?.dataset.do
   if(!act)return
+  if(act.startsWith('tbl-'))return handleAdventure(act.slice(4))
   if(act==='audio'){sound=!sound;localStorage.sound=sound?'on':'off';audio()}
   tone([480])
   if(act==='audio')return
