@@ -136,11 +136,12 @@ function renderAdventure(switcher){
   }
   const locked=players.filter(p=>p.locked).length
   const active=players.filter(p=>p.sailing!==false).length
-  const title={fuse:'第 '+round+' 轮',voyage:'航次 '+round+' / '+s.config.voyages,court:'朝会 '+round+' / '+s.config.councils,mine:'第 '+round+' 轮'}[mode]
+  const title={spotlight:'第 '+round+' / '+s.config?.cycles+' 圈',fuse:'第 '+round+' 轮',voyage:'航次 '+round+' / '+s.config.voyages,court:'朝会 '+round+' / '+s.config.councils,mine:'第 '+round+' 轮'}[mode]
   const status=result?esc(result.reason):turn===null?
-    (mine?'请暗选':'等待其他玩家')+' · '+locked+'/'+active+' 已锁定':turn===me?'轮到你了':'轮到 '+who(turn)
+    (mine?mode==='spotlight'?'请投票':'请暗选':'等待其他玩家')+' · '+locked+'/'+active+' 已锁定':turn===me?'轮到你了':'轮到 '+who(turn)
   const seats=players.map(p=>{
     const stats={
+      spotlight:'人气 '+p.votes,
       fuse:'♥ '+p.life+'　★ '+p.stars+'　盾 '+p.armor,
       voyage:'金库 '+p.bank+' · '+(p.sailing?'在船 '+p.loot:'已返航'),
       court:'声望 '+p.prestige+' · 已派 '+(p.used?.length||0),
@@ -151,9 +152,9 @@ function renderAdventure(switcher){
     return '<div class="coworker '+(p.seat===turn?'active':'')+'"><b>'+esc(p.name)+(me===p.seat?' · 我':'')+(done?' ✓':'')+'</b><small>'+stats+'</small>'+past+
       (!p.online?owner?button('drop'+p.seat,'移出离线玩家','plain'):'已掉线':'')+'</div>'
   }).join('')
-  const panel={fuse:fusePanel,voyage:voyagePanel,court:courtPanel,mine:minePanel}[mode](b,player,opts)
-  const scores=result?.ranking?.map(x=>'<div class="edict"><b>'+who(x.seat)+'</b><strong>'+(x.total<0?'出局':x.total+({court:' 声望',voyage:' 金',fuse:' 分'}[mode]))+'</strong></div>').join('')||''
-  const finish=result?'<div class="finalTable"><h2>'+result.winners.map(who).join('、')+' 获胜！</h2>'+scores+
+  const panel={spotlight:spotlightPanel,fuse:fusePanel,voyage:voyagePanel,court:courtPanel,mine:minePanel}[mode](b,player,opts)
+  const scores=result?.ranking?.map(x=>'<div class="edict"><b>'+who(x.seat)+'</b><strong>'+(x.total<0?'出局':x.total+({spotlight:' 票',court:' 声望',voyage:' 金',fuse:' 分'}[mode]))+'</strong></div>').join('')||''
+  const finish=result?'<div class="finalTable"><h2>'+(result.winners.length?result.winners.map(who).join('、')+' 获胜！':'本局无人得票')+'</h2>'+scores+
     (owner?button('reset','返回大厅 · 再来一局','gold wide')+switcher:'<small>等待房主继续</small>')+'</div>':''
   const log=b.log.map(x=>'<div>'+esc(x)+'</div>').join('')
   const wasOpen=$('#table details')?.open
@@ -161,9 +162,94 @@ function renderAdventure(switcher){
     <div class="title">${esc(s.title)} · ${title} · v${s.version}</div>
     <h2 aria-live="polite">${status}</h2>
     <div class="crew">${seats}</div>
-    <div class="ticker">${esc(b.log[0])}</div>
+    ${mode==='spotlight'?'':'<div class="ticker">'+esc(b.log[0])+'</div>'}
     ${panel}${finish}
     <details ${wasOpen?'open':''}><summary>对局记录 · ${b.log.length}</summary>${log}</details>
     ${owner&&!result?button('cancel','结束本局','plain cancel'):''}
     </section>`
+}
+
+// Original six games. All private values below belong to the current seat.
+function spotlightPanel(b,me,opts){
+  const voting=b.stage==='vote',last=b.report
+  const picked=opts.find(o=>o.key===plan.key)
+  const cards=opts.map(o=>button('tbl-select-'+o.key,esc(o.label),'chip'+(o===picked?' chosen':''))).join('')
+  const action=opts.length?'<div class="questions '+(voting?'ballot':'')+'">'+cards+'</div>'+
+    sendChoice(picked?(voting?'锁定 · ':picked.key==='pass'?'':'公开 · ')+picked.label:voting?'请选择一位朋友':'请挑一个话题',!picked):''
+  const previous=last?'<div class="resultsSlip"><small>上题揭晓</small><b>'+esc(last.question)+'</b>'+
+    last.tally.map(x=>'<div class="tally"><span>'+who(x.seat)+'</span><meter min="0" max="'+state.players.length+'" value="'+x.votes+'"></meter><strong>'+x.votes+' 票</strong></div>').join('')+
+    (last.tally[0].votes?'<p>加映 · '+esc(last.encore)+'<br>自由参与，随时跳过</p>':'大家都弃权了')+'</div>':''
+  if(state.result)return previous
+  const locked=me.mine==='abstain'?'你已弃权':me.mine?'你的票投给了 '+who(Number(me.mine.slice(5))):''
+  return (voting?'':previous)+'<div class="promptDesk"><small>本次主持 · '+who(b.speaker)+'</small><b>'+
+    (voting?esc(b.question):opts.length?'挑一道题给全桌':'等主持人揭题')+'</b><small>'+
+    (voting?'匿名投票 · 每获一票得 1 分':'先聊完上题，再揭下一题')+'</small></div>'+action+
+    (locked?'<div class="secretPanel">'+locked+' · 等待揭晓</div>':'')+(voting?previous:'')
+}
+function dieHistory(){
+  if(!state.trail?.length)return ''
+  const bids=state.trail.map(x=>'<span>'+who(x.seat)+' '+(x.reroll?'重摇':x.n+' 个 '+x.f)+'</span>')
+  const recent='<div class="bidLine">'+bids.slice(-6).join('')+'</div>'
+  return recent+(bids.length>6?'<details><summary>更早的叫骰</summary><div class="bidLine">'+bids.slice(0,-6).join('')+'</div></details>':'')
+}
+function diceAction(act){
+  if(act==='precision')return confirmAction('exact','猜刚好 '+state.bid.n+' 个 '+state.bid.f+'？','猜中对方扣 2 枚，猜错自己扣 1 枚。')
+  if(act==='shake'){
+    const dice=state.players.find(x=>x.seat===state.me).dice
+    return show('重摇哪一颗？','<p>整局只有一次，点击后立即重摇。</p><div class="faces">'+dice.map((f,i)=>button('shake-'+i,die(f),'chip')).join('')+'</div>')
+  }
+  modal.close()
+  request('reroll',{index:Number(act.slice(6))})
+}
+function splitButtons(value,op){
+  return '<div class="partsRow">'+[1,2,3,4,5,6].map(n=>button(op+'-'+n,n+' 万','chip'+(n===value?' chosen':''))).join('')+'</div>'
+}
+function responseDesk(q,active){
+  const audit=q.kind==='audit'
+  const head='<div class="agreement"><small>'+who(q.sender)+' · '+esc(q.card)+(q.skill?' ＋ '+esc(q.skill):'')+'</small><b>'+
+   (audit?'要动用本局唯一的审计吗？':(q.counter?'还价':'合同')+' · '+who(q.sender)+' '+(7-q.share)+' 万，'+who(q.receiver)+' '+q.share+' 万')+'</b><p>'+esc(q.text)+'</p>'
+  const wait='<small>等待 '+who(state.turn)+(audit?' 决定是否审计':' 签字')+'</small>'
+  if(!active)return head+wait+'</div>'
+  if(audit)return head+'<small>审计将取消红牌效果，你得 1 奖金。附加技能仍生效。</small><div class="moves">'+button('reply-allow','放行','purple')+button('reply-veto','审计拦下','gold')+'</div></div>'
+  const n=turnDraft.counter??q.share
+  return head+'<small>拒签后改为注资，公共 +3，出牌人 +1。技能仍生效。</small><div class="moves">'+
+    button('reply-reject','拒签','purple')+button('reply-accept','签约 · 我得 '+(q.counter?7-q.share:q.share)+' 万','gold')+'</div>'+
+    (q.counter?'':'<p>只可还价一次 · 我想分到</p>'+splitButtons(n,'counter')+button('reply-counter','还价 · 我得 '+n+' 万','purple wide',n===q.share))+'</div>'
+}
+const routeNames=['车站','码头','机场']
+const moduleNames=['氧气','引擎','舰桥']
+function missionDesk(c,self,mine){
+  const repair=!!c.parts,labels=repair?moduleNames:routeNames
+  const full=c.threshold/3
+  const selected=mine?turnDraft.slot:self.route
+  const lanes=labels.map((label,i)=>{
+    const done=repair&&c.parts[i]===full
+    const mark=repair?'<meter min="0" max="'+full+'" value="'+c.parts[i]+'"></meter><small>'+c.parts[i]+' / '+full+(done?' 已修好':c.previous!==undefined&&i!==c.previous?' 接力 +1':'')+'</small>':
+      '<small>'+(i===self.tip?'你已排除':selected===i?'你的堵截点':'待排查')+'</small>'
+    return button('slot-'+i,'<b>'+label+'</b>'+mark,'station'+(selected===i?' chosen':'')+(done?' complete':''),!mine)
+  }).join('')
+  const z=c.interception
+  const recap=z?'<div class="recap">第 '+z.day+' 天 · 老板在'+routeNames[z.path]+' · '+(z.hit?'命中 +'+z.gain:z.picked===null?'平票错过':'扑空')+'<br>'+z.tally.map((n,i)=>routeNames[i]+' '+n+' 票').join('　')+'</div>':''
+  const info=repair?'换舱接力 +1 · 超额维修不保留':state.result?'':(c.tips.length?c.tips.map(esc).join('　')+'<br>':'')+'仅你可见 · 老板不在'+routeNames[self.tip]
+  const broadcast=!repair&&mine?button('broadcast',turnDraft.broadcast?'✓ 随牌公开我的线索':'随牌公开我的线索','chip'+(turnDraft.broadcast?' chosen':'')):''
+  return '<div class="mission '+(repair?'ship':'hunt')+'">'+recap+(state.result&&!repair?'':'<small>'+info+'</small><div class="laneRow">'+lanes+'</div>'+broadcast)+'</div>'
+}
+function officePlan(s,c,self,card){
+  if(s.variant==='bargain'&&card?.color==='blue'){
+    const n=turnDraft.share??3
+    return '<div class="agreement">我分 '+(7-n)+' 万，给对方 '+n+' 万'+splitButtons(n,'share')+'</div>'
+  }
+  if(s.variant==='systems'||s.variant==='chase'){
+    const i=turnDraft.slot
+    if(i===undefined)return '<p class="guide">'+(c.parts?'请选择要维修的舱段':'请秘密选择堵截点')+'</p>'
+    if(!c.parts)return '<p class="guide">秘密堵截 · '+routeNames[i]+'</p>'
+    const calc=def=>def?.effects.find(x=>x[0]==='pool')?.[1]||0
+    const sum=calc(card)+calc(s.skills.find(x=>x.id===turnDraft.skill))+Number(c.previous!==undefined&&c.previous!==i)
+    const room=c.threshold/3-c.parts[i]
+    return card?'<p class="guide">'+moduleNames[i]+' · 实修 +'+Math.min(room,sum)+(room<sum?' · 溢出 '+(sum-room):'')+'</p>':''
+  }
+  if(s.variant==='audit'){
+    return '<p class="guide">'+(self.audit?'本局还可审计一次':'审计已用')+' · 季末扣款后需至少留 1 现金</p>'
+  }
+  return ''
 }
