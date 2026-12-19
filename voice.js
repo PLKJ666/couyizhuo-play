@@ -16,7 +16,7 @@ window.talk=(()=>{
     const blocked=[...peers.values()].some(x=>x.blocked)
     const label=joining?'正在加入…':!mic?'语音聊天':failed?'直连失败，请重新加入':voices.length<2?'等待桌友加入':connected<voices.length-1?'语音连接中…':'已连通 '+connected+' 位桌友'
     const names=voices.map(v=>esc(state?.players.find(x=>x.seat===v.seat)?.name||'桌友')+(v.muted?'（静音）':'')).join('、')
-    const html='<div class="vrow"><b>'+label+'</b>'+
+    const html='<div class="vrow"><b>'+label+'</b><button id="voiceInfo" data-do="voiceInfo" aria-expanded="'+box.classList.contains('expanded')+'" aria-label="查看语音成员">'+label+'</button>'+
       (mic?'<button id="muteMic" class="purple">'+(muted?'开麦':'静音')+'</button><button id="exitMic" class="plain">退出语音</button>':
         '<button id="joinMic" class="purple" '+(joining?'disabled':'')+'>加入语音</button>')+'</div>'+
       (blocked?'<button id="resumeMic">点此播放桌友声音</button>':'')+

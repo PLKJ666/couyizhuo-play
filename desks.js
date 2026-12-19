@@ -1,0 +1,179 @@
+// Each table uses its own artwork, playing surface and controls. Only render
+// the current seat's projection. Moves still go through the room service.
+const deskPaths={
+  chat:'M3 3h18v14H10l-5 4v-4H3zM7 8h10M7 12h6',
+  eye:'M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  hidden:'M3 3l18 18M5 8l-3 4q6 8 13 6M9 6q7-2 13 6l-3 4',
+  rocket:'M12 2q7 7 4 16H8Q5 9 12 2ZM8 12l-5 7 5-1m8-6 5 7-5-1M10 21h4M13 10a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+  oxygen:'M8 5V2h8v3M6 20V8q0-3 6-3t6 3v12zM6 12h12M6 16h12M12 5V3',
+  turbine:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M12 9l3-6M15 12l6 3M12 15l-3 6M9 12l-6-3',
+  radar:'M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5M12 12l9-9M12 11v2',
+  rail:'M5 16V5q0-3 7-3t7 3v11l-2 2H7zM5 6h14M5 12h14M8 15h1m6 0h1M8 18l-3 4m11-4 3 4',
+  port:'M12 9v10M3 12l9-3 9 3-4 7H7zM6 11V5h12v6M10 5V2h4v3M2 21l5-1 5 1 5-1 5 1',
+  plane:'M10 10L2 14v2l8-2v5l-3 2h10l-3-2v-5l8 2v-2l-8-4V5q-2-6-4 0z',
+  mic:'M9 13V6a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0ZM5 12a8 8 0 0 0 16 0M13 20v2M10 8h3M10 11h3',
+  stamp:'M4 21h16M3 18v-5l7-1-2-6a4 4 0 0 1 8 0l-2 6 7 1v5z',
+  safe:'M3 4h18v16H3zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 6v3m0 6v3M6 12h3m6 0h3',
+  regent:'M2 6l5 5 5-8 5 8 5-5-3 11H5zM5 21h14',
+  knight:'M12 2l9 4-2 10-7 6-7-6-2-10zM12 6v11M8 10h8',
+  spy:'M6 16L19 3l2 1-3 7-9 8M4 12l8 9M3 22l4-5',
+  envoy:'M2 5h20v14H2zM2 5l10 9 10-9M2 19l7-8m13 8-7-8',
+  oracle:'M12 2v3m-7-1 2 3m12-3-2 3M2 14q10-13 20 0-10 13-20 0Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  bard:'M8 18V6l12-3v12M8 10l12-3M8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0m12-3a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  lantern:'M9 5V2h6v3M5 8h14l-3-3H8zM6 8v11h12V8M4 21h16M12 11l-2 4 2 2 2-2z',
+  bomb:'M17 14a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM7 12l2-2M13 7l2-3 3 2-2 3M18 4l2-2M20 7h2',
+  anchor:'M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M12 8v13M6 11h12M3 14q9 14 18 0M3 18v-4h4m10 0h4v4',
+  helm:'M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M2 12h20M12 2v20M5 5l14 14M19 5 5 19',
+  dice:'M3 3h18v18H3zM8 8h.1M16 8h.1M12 12h.1M8 16h.1M16 16h.1'
+}
+function glyph(id){
+  return '<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="'+deskPaths[id]+'"/></svg>'
+}
+function deskTitle(line){
+  const s=describe(state.rules)
+  return '<div class="mast"><div aria-hidden="true" class="cover '+s.cover+' art-'+s.game+'">'+
+    (s.cover==='chase'&&s.game!=='starship'?'<canvas width="192" height="104"></canvas>':'')+
+    '</div><div class="title">'+esc(s.title)+'<small>'+esc(line)+'　·　v'+esc(s.version)+'</small></div></div>'
+}
+function roomFrame(s,lobby){
+  const room=$('#room')
+  const mode=lobby?'lobby':'play'
+  const fresh=room.dataset.game!==s.game||room.dataset.mode!==mode
+  room.dataset.game=s.game
+  room.dataset.mode=mode
+  document.body.classList.toggle('playing',!lobby)
+  $('#bar').innerHTML=button('invite',icon('link')+'<strong>'+state.code+'</strong><span>邀请</span>','roomLink')+
+    button('toChat',glyph('chat')+'聊天','toChat')+
+    button('rules',icon('book')+'规则','deskRules')+
+    '<button data-do="audio" class="deskAudio" aria-label="'+(sound?'关闭音效':'开启音效')+'">'+icon(sound?'sound':'mute')+'</button>'+
+    button('exit','离开','plain')
+  if(fresh){
+    if(room.dataset.code!==state.code){room.classList.remove('unread');room.dataset.code=state.code}
+    window.scrollTo(0,0)
+  }
+}
+function deskTools(act){
+  if(act==='voiceInfo'){
+    const voice=$('#voice')
+    const open=voice.classList.toggle('expanded')
+    $('#voiceInfo').setAttribute('aria-expanded',String(open))
+  }
+  if(act==='toChat'){
+    $('#room').classList.remove('unread')
+    $('#speak input').focus()
+    $('#chat').scrollIntoView({block:'nearest'})
+  }
+  if(act==='backDesk'){
+    $('#speak input').blur()
+    $('#table').scrollIntoView({block:'start'})
+  }
+  if(act==='privateGoal'){
+    const me=state.players.find(p=>p.seat===state.me),o=me.objective
+    if(o)show('我的秘密目标','<h2>'+esc(o.name)+'</h2><p>'+esc(o.text)+'</p><p>'+
+      (o.need?o.amount+' / '+o.need+' · ':'')+(o.met?'当前已达成':'完成奖励 +'+state.rules.goalBonus)+'</p>'+button('close','收起','gold wide'))
+  }
+}
+// Mark local selections for screen readers. Restore focus after a local
+// redraw, never move it to an unrelated action when a remote turn arrives.
+function finishDesk(){
+  const cover=$('#table .mast canvas')
+  if(cover)paintCity(cover)
+  const root=$('#table')
+  for(const b of root.querySelectorAll('.paper,.station,.tile,.mineCell.legal,.questions .chip,.option[data-do^="tbl-select-"],.courtCard,.officeRow .chip,.partsRow .chip,.targets .chip[data-do^="tbl-select-"]')){
+    b.setAttribute('aria-pressed',b.matches('.picked,.chosen,.marked'))
+  }
+}
+function deskRedraw(fn,act=''){
+  const active=document.activeElement?.dataset.do
+  fn()
+  if(active){
+    const node=[...$('#table').querySelectorAll('[data-do]')].find(el=>el.dataset.do===active)
+    node?.focus({preventScroll:true})
+  }
+  if(/^(card-|role-|target-|select-|tile-|auto|share-|slot-|skill-|rotate|probe|blast)/.test(act))$('#table .deskFloor')?.scrollIntoView({block:'nearest'})
+}
+function seatChip(seat){return '<i class="portrait c'+seat+'">'+(seat+1)+'</i>'}
+function buttonRack(html){return '<div class="dock">'+html+'</div><i class="deskFloor" aria-hidden="true"></i>'}
+function turnMessage(text,canPlay){
+  return '<h2 class="turnCue '+(canPlay?'yourTurn':'')+'" aria-live="polite">'+text+'</h2>'
+}
+function deskMoney(c,s,labels,self){
+  const limit=c.threshold,turns=state.players.length-c.turns%state.players.length
+  const unit=labels.score==='身家（万）'?'身家':labels.score
+  if(s.variant==='audit'){
+    const left=c.cash-c.rent
+    return '<div class="ledger budget '+(state.result?'retired':left<=0?'risk':'')+'"><div>'+glyph('stamp')+'公司现金 <b>'+c.cash+'</b></div><div>季末扣 <b>'+c.rent+'</b></div><div>我的奖金 <b>'+self.money+'</b></div>'+
+      '<small>本季还剩 '+turns+' 手 · '+(left>0?'按当前现金，扣款后剩 '+left:'至少还需 '+(1-left)+' 现金才能过季')+'</small></div>'
+  }
+  if(s.variant==='bargain'){
+    return '<div class="ledger vault">'+glyph('safe')+' 公共资金 <b>'+c.cash+' 万</b><span>我的身家 <b>'+self.money+' 万</b></span></div>'
+  }
+  return '<div class="ledger '+(!limit&&c.cash<=c.rent?'risk':'')+'">'+esc(labels.pool)+' <b>'+c.cash+(limit?' / '+limit:'')+'</b>　我的'+esc(unit)+' <b>'+self.money+'</b>'+
+    (limit?'<progress max="'+limit+'" value="'+Math.min(c.cash,limit)+'"></progress>':c.rent?'　开支 −'+c.rent:'')+'</div>'
+}
+function estimate(card,c,s){
+  const skill=s.skills?.find(x=>x.id===turnDraft.skill)
+  const pool=x=>x?.effects?.find(e=>e[0]==='pool')?.[1]||0
+  const after=Math.max(0,c.cash+pool(card)+pool(skill))
+  const due=c.turns%state.players.length===state.players.length-1?c.rent:0
+  const warn=after<=due
+  const text=(s.variant==='bargain'&&card.color==='blue'?'签约后':card.color==='rose'&&s.variant==='audit'?'放行后':'出牌后')+
+    (due?'含季末扣款':'')+' · '+(s.variant==='bargain'?'公共资金 ':'现金 ')+Math.max(0,after-due)
+  return '<div class="forecast '+(warn?'risk':'')+'">'+text+(warn?' · 全桌破产风险':'')+'</div>'
+}
+function contractSplit(n){
+  return '<div class="coinSplit" aria-hidden="true">'+Array.from({length:7},(_,i)=>'<i class="'+(i<7-n?'ours':'theirs')+'"></i>').join('')+'</div>'
+}
+function diceTray(spec,player,bid){
+  const wild=spec.flow?.wild
+  return '<div class="diceMat">'+(wild?'<div class="wildBanner">'+die(wild)+' 万能点 · 叫 1 时只数 1</div>':'')+
+    '<div class="bid">'+(bid?who(bid.seat)+' 叫了 <strong>'+bid.n+' 个</strong> '+die(bid.f):'本轮还没人叫骰')+'</div>'+
+    '<div class="hand"><small>我的暗骰</small>'+player.dice.map(f=>die(f,!!bid&&(f===bid.f||f===wild))).join('')+'</div>'+
+    (bid?'<small>手里有 '+player.dice.filter(f=>f===bid.f||f===wild).length+' 颗符合上一手</small>':'')+'</div>'
+}
+function dicePreview(f){
+  const me=state.players.find(p=>p.seat===state.me)
+  const wild=state.rules.flow?.wild
+  const count=me.dice.filter(x=>x===f).length
+  const extra=wild&&wild!==f?me.dice.filter(x=>x===wild).length:0
+  return '<div class="dicePreview">'+(wild&&wild!==f?'本点 '+count+' ＋ 万能 '+extra+' ＝ ':'手中匹配 ')+'<strong>'+(count+extra)+' 颗</strong></div>'
+}
+
+// Original pixel-art coastline. Each stop in the log is a revealed card.
+function seaView(b){
+  const storm=b.danger>=25
+  return `<svg class="coast ${storm?'rough':''}" aria-hidden="true" viewBox="0 0 320 78" shape-rendering="crispEdges">
+    <defs><linearGradient id="dusk" x2="0" y2="1"><stop stop-color="${storm?'#30305e':'#255981'}"/><stop offset="1" stop-color="${storm?'#c46576':'#ffa665'}"/></linearGradient></defs>
+    <path fill="url(#dusk)" d="M0 0h320v78H0z"/>
+    <path fill="#ffdc93" d="M236 16h14v3h5v5h3v14h-3v5h-5v3h-14v-3h-5v-5h-3V24h3v-5h5z"/>
+    <path fill="#ffdcc3" opacity=".55" d="M26 14h24v3h22v3H17v-3h9zm146 8h17v3h12v2h-42v-2h13zm73 4h34v3h11v3h-54v-3h9z"/>
+    <path fill="#292546" d="M0 30h19v5h12v5h10v6h12v4h12v8H0zm320-3h-14v7h-14v6h-12v6h-8v4h-14v6h62z"/>
+    <path fill="#105169" d="M0 51h320v27H0z"/>
+    <path stroke="#65bdc7" stroke-width="2" d="M0 52h320M6 60h24m9-3h22m-37 14h42m35-6h18m72 3h28m63-6h18m-36 9h42"/>
+    <path stroke="#ffca76" stroke-width="2" d="M224 52h43m-48 4h21m-11 4h33m-20 5h-15"/>
+    <g class="galleon" transform="translate(${Math.min(190,60+b.route.length*11)} 1)">
+      <path fill="#2b1730" d="M0 39h8v5h6v4h44v-5h12v-7h7v11h-6v7h-5v5h-6v4H15v-4H9v-6H4v-7H0zM34 5h4v48h-4zm22 15h3v31h-3z"/>
+      <path fill="#ffce80" d="M32 14v28H7v-4h5v-4h5v-5h5v-5h5v-5h3v-5zm8 4v24h14v-6h-3v-6h-3v-5h-4v-7zm21 8v13h9v-4h-3v-5h-3v-4z"/>
+      <path fill="#ff6046" d="M38 5h17l-5 4 4 4H38z"/>
+      <path fill="#c5613e" d="M13 51h49v3h-5v5H18v-3h-5z"/>
+      <path stroke="#ffe78d" stroke-width="3" d="M24 54h5m8 0h5m8 0h5"/>
+      <path fill="#b0f8ec" d="M2 61h12v2h50v-2h12v3H65v2H14v-2H2z"/>
+    </g>
+  </svg>`
+}
+function peekCards(me){
+  if(!me.peek?.length)return ''
+  return '<div class="scanStrip"><small>仅你可见</small>'+me.peek.map((x,i)=>'<b class="'+(x==='炸弹'?'boom':'')+'">'+(i?'第 2 张':'牌顶')+' · '+esc(x)+'</b>').join('')+'</div>'
+}
+function fuseActions(opts,bury){
+  const selected=opts.find(x=>x.key===plan.key)
+  const cards=opts.map(x=>{
+    const scan=x.key==='scan'
+    const label=bury?'第 '+(x.depth+1)+' 张':esc(x.label)
+    const note=bury?esc(x.label):esc(x.hint)
+    return button((scan?'tbl-go-':'tbl-select-')+x.key,'<b>'+label+'</b><small>'+note+'</small>',
+      'option '+(x===selected?'picked':''))
+  }).join('')
+  return '<div class="callout">'+(bury?'防爆服已消耗，选一处藏回炸弹':'扫描立即生效，抽牌与换顶需确认')+'</div><div class="pickrow">'+cards+'</div>'+
+    sendChoice(selected?(bury?'确认藏入第 '+(selected.depth+1)+' 张':selected.key==='cut'?'确认换顶并抽牌':'确认抽一张'):bury?'请选择藏牌位置':'请选择行动',!selected)
+}
