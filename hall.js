@@ -202,5 +202,6 @@ function lounge(spec,owner){
     </div>${controls}
     <div class="loungeActions">${vacancies?inviteButton:''}${start}
       ${!owner&&!vacancies?button('rules',icon('book')+'查看玩法','purple'):''}</div>
+    ${state.recordCount?button('history','本房战绩 · '+state.recordCount,'plain pastLink'):''}
     ${!owner?'<p class="waitHint">房主 '+who(host)+' 开局后会自动进入游戏</p>':''}`
 }

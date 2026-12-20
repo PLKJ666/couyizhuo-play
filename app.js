@@ -69,8 +69,14 @@ async function switchMenu(){
     if(!modal.open||!$('#content .loading'))return
     if(state?.rev!==rev){modal.close();return toast('座位已更新，请重新选择游戏')}
     renderHall(data.games)
-    show('换个游戏','<p>保留房间、座位、聊天和语音。</p>'+Object.values(catalog).filter(s=>s.game!==state.rules.game)
-      .map(s=>button('swap-'+s.game,coverArt(s)+'<span>'+esc(s.title)+gameFacts(s)+'</span>','swapTicket',state.players.length>s.maxPlayers)).join(''))
+    const n=state.players.length
+    const fits=s=>n>=s.minPlayers&&n<=s.maxPlayers
+    const games=Object.values(catalog).filter(s=>s.game!==state.rules.game).sort((a,b)=>Number(fits(b))-Number(fits(a)))
+    const ticket=s=>button('swap-'+s.game,coverArt(s)+'<span>'+esc(s.title)+gameFacts(s)+
+      (fits(s)?'':'<small>'+(n>s.maxPlayers?'超出 '+(n-s.maxPlayers)+' 人':'还差 '+(s.minPlayers-n)+' 人')+'</small>')+'</span>','swapTicket',n>s.maxPlayers)
+    show('同房换游戏','<p class="swapNote">当前 '+n+' 人 · 选择后回等待区。座位、语音、聊天和战绩都保留。</p>'+
+      (games.some(fits)?'<h3 class="groupTitle">当前人数可玩</h3>'+games.filter(fits).map(ticket).join(''):'')+
+      (games.some(s=>!fits(s))?'<h3 class="groupTitle">需要调整人数</h3>'+games.filter(s=>!fits(s)).map(ticket).join(''):''))
     document.querySelectorAll('.swapTicket canvas').forEach(paintCity)
   }catch{toast('读取失败，请重试')}
 }
@@ -97,6 +103,7 @@ function connection(ok) {
 }
 function clearSeat(){
   window.talk?.stop(false)
+  archive=[]
   delete sessionStorage['seat'+code]
   code='';token=null;state=null
   history.replaceState(null,'',location.pathname)
@@ -138,7 +145,7 @@ async function request(type,args={}) {
     }
     const before=state
     if(before?.rules.game!==d.rules.game){pick(d.rules);modal.close()}
-    if(before?.phase==='lobby'&&d.phase!=='lobby'&&modal.open)modal.close()
+    if(before&&before.phase!==d.phase&&modal.open)modal.close()
     if(before?.phase==='lobby'&&d.phase==='lobby'&&before.players.length<d.players.length)tone([520,780])
     state=d;window.talk?.sync(d)
     if(before?.rev!==d.rev || d.token) {
@@ -146,11 +153,13 @@ async function request(type,args={}) {
       if(before && d.result && !before.result) tone([580,430,320])
       if(d.phase==='play' && d.turn===d.me && before?.turn!==d.turn) tone([660,880])
       render()
-      if(!modal.open&&!$('#chat').contains(document.activeElement)&&before?.phase==='play'&&
-        (d.result||d.turn===d.me&&before.turn!==d.turn||d.board?.step!==before.board?.step&&d.options?.length)){
+      if(!$('#chat').contains(document.activeElement)&&before?.phase!==d.phase&&(d.result||before?.result))window.scrollTo(0,0)
+      if(!modal.open&&!$('#chat').contains(document.activeElement)&&before?.phase==='play'&&!d.result&&
+        (d.turn===d.me&&before.turn!==d.turn||d.board?.step!==before.board?.step&&d.options?.length)){
         $('#table .turnCue, #table h2')?.scrollIntoView({block:'nearest'})
       }
     }
+    if(d.phase==='end'&&JSON.stringify(before?.nextVotes)!==JSON.stringify(d.nextVotes))refreshChoice()
     if(JSON.stringify(before?.chat)!==JSON.stringify(d.chat)){
       const el=$('#messages')
       el.innerHTML=d.chat.map(c=>'<div><strong>'+esc(c.name)+'</strong>　'+esc(c.text)+'</div>').join('')||'<p>还没有消息，打个招呼吧</p>'
@@ -188,7 +197,10 @@ function drawRoom(){
   const owner=host===me,lobby=phase==='lobby',mine=turn===me
   const office=describe(spec).layout==='cards'
   roomFrame(spec,lobby)
+  $('#pastGames').hidden=!state.recordCount||lobby||phase==='end'
   if(lobby)return lounge(describe(spec),owner)
+  if(phase==='end'&&state.sheet)return paintFinish()
+  if(phase==='reveal'&&state.opening)return showOpening()
   const switcher=owner&&phase==='end'?button('switchGame','换个游戏','purple swap'):''
   if(state.board)return renderAdventure(switcher)
   if(office)return renderOffice(switcher)
@@ -250,6 +262,22 @@ document.addEventListener('click',e=>{
     return
   }
   if(act.startsWith('preview-')){pick(catalog[act.slice(8)]);return entry(false)}
+  if(act==='rematch'){
+    if(!locked&&state.phase==='end'&&state.host===state.me){
+      const again=e.target.closest('button')
+      again.disabled=true
+      const label=again.innerHTML
+      again.textContent='正在开局…'
+      return request('rematch').finally(()=>{again.disabled=false;again.innerHTML=label})
+    }
+    return
+  }
+  if(act==='history'||act==='retryRecords'||act==='chatHistory')return showRecords()
+  if(act==='recordList')return listRecords()
+  if(act.startsWith('record-'))return readRecord(Number(act.slice(7)))
+  if(act.startsWith('pane-'))return scorePane(e.target.closest('button'),Number(act.slice(5)))
+  if(act==='chatResult')return deskTools('toChat')
+  if(act.startsWith('vote-'))return voteNext(act.slice(5))
   if(act==='switchGame')return switchMenu()
   if(act.startsWith('swap-')){modal.close();return request('switchGame',{game:act.slice(5)})}
   if(act.startsWith('card-')||act.startsWith('target-')||act.startsWith('skill-')||act==='playCard'||act==='work')return officeClick(act)
@@ -265,7 +293,7 @@ document.addEventListener('click',e=>{
     $('#partySize').value=$('#duration').value=0
     return filterShelf()
   }
-  if(act==='exit')return confirmAction('leave','离开房间？',state.phase==='lobby'?'离开后，这个座位将留给其他朋友。':'离开会释放座位，正在进行的对局将结束。')
+  if(act==='exit')return confirmAction('leave','离开房间？',state.phase==='end'?'将释放座位并返回大厅，离开后不能再读本房战绩。':state.phase==='lobby'?'离开后，这个座位将留给其他朋友。':'离开会释放座位，正在进行的对局将结束。')
   if(act==='cancel')return confirmAction('reset','结束本局？','本局进度将清空，所有人回到房间大厅。')
   if(act.startsWith('drop'))return confirmAction('remove'+act.slice(4),'移出掉线玩家？',state.phase==='lobby'?'将释放这位桌友的座位。':'正在进行的对局将结束。')
   if(act==='more'||act==='less'||act.startsWith('face')){
