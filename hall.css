@@ -1,0 +1,198 @@
+/* At the tavern door */
+body:not(.inside){background:#180f24}
+body:not(.inside) .scene{display:none}
+body:not(.inside) header{position:sticky;top:0;z-index:10;background:#1a1026f7;border-bottom:1px solid #53344c;padding:calc(10px + env(safe-area-inset-top)) max(calc((100vw - 1160px)/2),4vw,env(safe-area-inset-right)) 10px max(calc((100vw - 1160px)/2),4vw,env(safe-area-inset-left))}
+body:not(.inside) .logo{font-size:30px}
+body:not(.inside) .logo img{width:36px}
+body:not(.inside) nav button{min-height:44px}
+body:not(.inside) .joinNow{padding:6px 18px 10px;font:19px Pixel}
+body:not(.inside) #audio{border:none;background:none;box-shadow:none;color:#ecd9ed}
+body:not(.inside) main{width:100%}
+body:not(.inside) #home{width:100%;margin:0 auto 34px;animation:none}
+#home .hallHead{position:relative;isolation:isolate;margin:0;overflow:hidden;background:#281530;border-bottom:1px solid #714051}
+.hallHead:before,.hallHead:after{position:absolute;content:"";inset:0;z-index:-1}
+.hallHead:before{background:url(night.png?v=4.2.0) center 38%/cover no-repeat;image-rendering:pixelated}
+.hallHead:after{background:linear-gradient(90deg,#190f23f2,#190f23c9 24%,transparent 68%),linear-gradient(0deg,#190f238c,transparent 30%)}
+.counter,#browse{width:min(1160px,92%);margin:auto}
+.counter{padding:clamp(30px,3vw,48px) 0}
+#home .counter h1{font-size:clamp(40px,4.7vw,72px);letter-spacing:0}
+#home .surprise{margin-top:24px;font:20px Pixel;padding:7px 18px 12px;min-height:50px}
+#home .surprise svg{rotate:-15deg;color:#ffdb8e}
+.browseTop,.filters,.filters label,.browseTop h2{display:flex;align-items:center}
+.browseTop{justify-content:space-between;margin:26px 0 18px;gap:10px}
+.browseTop h2{margin:0;color:#fff2d5;gap:12px;font-size:30px}
+#gameCount{font:16px Pixel;color:#ccbad6}
+.filters{gap:10px}
+.filters label{position:relative;margin:0}
+.filters label i{position:absolute;left:12px;color:var(--gold);pointer-events:none}
+.filters label:after{content:'';border-right:2px solid;border-bottom:2px solid;width:6px;height:6px;rotate:45deg;position:absolute;right:14px;top:16px;pointer-events:none}
+.filters select{font:inherit;cursor:pointer;color:inherit;border:1px solid #664660;border-radius:7px;min-height:44px;background:#2a1b37;padding:0 32px 0 40px;appearance:none}
+.filters select:focus-visible{outline:2px solid var(--gold)}
+.filters select:has(option:checked:not([value="0"])){border-color:var(--gold);color:var(--gold)}
+#emptyShelf{text-align:center;padding:36px 4px}
+#emptyShelf button{margin:14px auto}
+#library{grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 18px}
+#library>p{grid-column:1/-1}
+#home .poster{position:relative;border:1px solid #5e415d;border-radius:11px;box-shadow:0 4px #0c0715;background:#2b1b38;scroll-margin-top:90px}
+#home .poster .cover{aspect-ratio:2;border-bottom:1px solid #352039}
+.cover canvas{position:absolute;inset:0}
+#room[data-mode=lobby] .mast small{width:fit-content;background:#100b17bc;padding:4px 6px;border-radius:3px;line-height:1.35}
+#room[data-mode=lobby] .mast .title{max-width:78%}
+#home .genre{position:absolute;font-size:13px;line-height:1.6;top:8px;left:8px;padding:1px 7px;background:#190e23df;border-radius:4px;pointer-events:none;color:#ffe6bd}
+#home .blurb{padding:14px 16px 11px}
+.blurb h3{font:26px/1.3 Pixel;margin:0;color:var(--cream);overflow-wrap:anywhere}
+#home .facts{margin:6px 0 12px;gap:6px;color:#ead8ee}
+#home .launch{justify-content:space-between;gap:8px}
+.launch button{min-height:44px;font-size:16px;gap:5px;border-radius:6px;padding:0 6px}
+.launch button:first-child{color:#ffda8b;flex:1;background:#482c40;border:1px solid #8a534e}
+.launch button:first-child:after{position:absolute;content:'';inset:0}
+.launch button+button{position:relative;color:#ddcde3}
+#home .launch button:enabled:is(:hover,:active){transform:none;filter:none}
+.launch button svg{width:18px}
+#home .poster:focus-within{outline:2px solid var(--gold)}
+@media(hover:hover){
+  #home .poster:hover{border-color:#e89b67;transform:translateY(-3px)}
+  #home .poster:hover .launch button:first-child{color:#371d25;background:var(--gold)}
+  #home .launch button+button:hover{color:white;background:#4d355a}
+}
+@media(max-width:986px){#library{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:740px){
+  #library{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+  body:not(.inside) header{padding-block:calc(5px + env(safe-area-inset-top)) 6px}
+  body:not(.inside) .logo{font-size:24px;gap:6px}
+  body:not(.inside) .logo img{width:29px}
+  body:not(.inside) .joinNow{font-size:17px;padding-inline:10px;gap:5px}
+  .hallHead:before{background-size:auto 194%;background-position:77% 45%}
+  .hallHead:after{background:linear-gradient(90deg,#1a1126ed,#1b1026a6 38%,transparent 72%)}
+  .counter{padding:25px 0 20px}
+  #home .counter h1{font-size:clamp(26px,7.3vw,42px)}
+  #home .surprise{min-height:44px;font-size:16px;padding:5px 12px 9px;margin-top:18px}
+  .browseTop{margin:12px 0;gap:4px}
+  .browseTop h2{font-size:21px;white-space:nowrap}
+  .filters{gap:5px}
+  .filters select{font-size:14px;padding:0 22px 0 9px}
+  .filters label:after{right:9px;width:5px;height:5px}
+  .filters label i,#gameCount{display:none}
+  #home .blurb{padding:9px 10px 7px}
+  .blurb h3{font-size:clamp(18px,5.2vw,25px)}
+  #home .facts{font-size:13px;gap:4px;margin:3px 0 6px}
+  #home .facts svg{width:15px;height:18px}
+  #home .facts svg+svg{margin-left:3px}
+  #home .genre{font-size:11px;top:5px;left:5px;padding:0 5px}
+  .launch button{font-size:14px;gap:3px;padding-inline:3px}
+  .launch button+button svg{display:none}
+  .launch button+button{min-width:44px}
+  #home .launch{gap:4px}
+}
+@media(max-width:360px){
+  #library{gap:12px 8px}
+  #home .blurb{padding-inline:7px}
+  #home .facts{font-size:12px;gap:3px}
+  #home .facts svg+svg{margin-left:1px}
+  .browseTop h2{font-size:19px}
+  body:not(.inside) nav{gap:0}
+  .hallHead:before{background-position:79% 45%}
+}
+@media(max-height:470px){body:not(.inside) header{position:relative}}
+/* Entry and invitation sheets */
+dialog[open]{overscroll-behavior:contain;max-height:92dvh}
+body:has(dialog[open]){overflow:hidden}
+#modalTitle{padding-right:34px;outline:none;margin-bottom:15px;font-size:26px}
+#content .close,dialog .close{width:44px;height:44px}
+dialog:has(#entry),dialog:has(.pass){width:min(440px,94vw);padding:22px 22px 24px}
+.gameTicket,.swapTicket{display:flex;align-items:center;text-align:left;gap:13px;width:100%;font:22px Pixel}
+.gameTicket .cover,.swapTicket .cover{width:34%;flex:none;aspect-ratio:2;border:0;border-radius:7px;overflow:hidden}
+.gameTicket .facts,.swapTicket .facts{font:14px/1.4 "Microsoft Yahei",sans-serif;margin-top:6px;gap:5px}
+.gameTicket .facts svg,.swapTicket .facts svg{width:16px;height:16px}
+.swapTicket{border-top:1px solid #684660;padding:10px 3px}
+.swapTicket:enabled:hover{background:#38223d}
+#entry label{font-size:15px;margin:13px auto;color:#ebddeb}
+#entry input,.pass input{font-size:17px;line-height:1.35;padding:11px 12px}
+#entry input[name=code]{font:24px Pixel;letter-spacing:4px}
+#entry input[name=code]::placeholder{letter-spacing:0;font:16px "Microsoft YaHei",sans-serif}
+#entry input:focus,.pass input:focus{outline:2px solid var(--gold);outline-offset:0}
+#entry button,.passActions button{font:21px Pixel}
+#entry button{position:sticky;bottom:0}
+#entry .entryHint,.pass p,.how{font-size:14px;line-height:1.6;margin:10px auto}
+#content .how{color:#ffe5cd;border-bottom:1px dashed #745367;padding-bottom:12px}
+.rerollGame{margin:9px auto -6px;min-height:44px;color:#dec6e7}
+.pass{text-align:center}
+.passTitle{font:21px Pixel;color:#fff2d8}
+.passNumber{margin:3px auto;font:36px Pixel;letter-spacing:4px;color:#ffd388}
+.passNumber svg{width:19px}
+.pass input{text-align:center;font-size:16px;background:#190f23}
+.pass #roomQR{width:min(47vw,23dvh,202px);height:auto;border-radius:8px;image-rendering:pixelated;display:block;margin:10px auto}
+.passActions{display:flex;gap:10px;margin:14px auto 0}
+.passActions button{flex:1;min-width:0;gap:5px;padding-inline:3px}
+#content #feedback{position:sticky;bottom:0;background:#ffe5ab;color:#311933;border-radius:5px;padding:8px;font-size:15px}
+@media(max-width:610px){
+  dialog[open]:is(:has(#entry),:has(.pass)){width:100%;padding:22px 16px max(22px,env(safe-area-inset-bottom))}
+  #modalTitle{font-size:23px}
+  .gameTicket,.swapTicket{font-size:20px;gap:10px}
+  .gameTicket .cover,.swapTicket .cover{width:32%}
+  .passActions button{font-size:18px}
+}
+/* Waiting area */
+.lounge{max-width:680px;margin:22px auto 6px}
+.chairRow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+#room .lounge .seat,#room .lounge .vacant{min-height:80px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;padding:6px;overflow-wrap:anywhere}
+#room .lounge .seat{background:var(--raised);border:1px solid var(--trim);font-size:16px}
+#room .lounge .seat>div{min-width:0}
+#room .lounge .seat small{display:block;color:var(--soft);font-size:13px}
+#room .lounge .seat.self{border-color:var(--light)}
+#room .lounge .seat.self small{color:var(--light)}
+#room .lounge .seat.away{filter:grayscale(.9)}
+#room .lounge .vacant{color:#e0cedc;border:1px dashed var(--trim);font-weight:normal}
+#room .lounge .vacant svg{color:var(--light);width:20px}
+.seatFace{width:44px;height:44px;flex:none;filter:drop-shadow(0 3px #130c19a1)}
+.feltBand{display:flex;align-items:center;justify-content:center;gap:8%;min-height:112px;padding:12px;background:radial-gradient(ellipse at top,#227872,#164647);border:5px solid #8d4c3d;border-radius:99px;box-shadow:0 4px 0 #4b2832,inset 0 0 0 2px #edb968,inset 0 0 0 7px #173b3f,inset 0 0 0 8px #76c29f88;margin:12px 2% 16px}
+.feltBand strong,.feltBand small{display:block}
+.feltBand strong{color:#fff0ba;text-shadow:0 2px #1b393f;font:26px/1.25 Pixel}
+.feltBand small{color:#cdf2e5;font-size:15px;line-height:1.7}
+.feltBand:before,.feltBand:after{content:'';width:38px;height:38px;background:url(die.svg) center/contain no-repeat;transform:rotate(-16deg);filter:drop-shadow(1px 3px #10283280)}
+.feltBand:after{transform:rotate(16deg)}
+.hostTools,.loungeActions{display:flex;align-items:center;justify-content:center;gap:10px;max-width:580px;margin:auto}
+.hostTools button{font-size:15px;color:var(--soft);gap:4px}
+.hostTools button+button{color:var(--light)}
+.hostTools button svg{width:19px}
+.loungeActions{margin-top:12px;padding-bottom:4px}
+#room .loungeActions button{flex:1;min-height:54px;padding-inline:6px;font:21px Pixel}
+#room .waitHint{font-size:14px;color:var(--soft);margin:12px auto 2px}
+@media(max-width:979px){
+  #room[data-mode=lobby] #voiceInfo{display:flex;flex:1 1 auto;justify-content:flex-start;padding-inline:0;min-width:0}
+  #room[data-mode=lobby] #voice .vrow b,#room[data-mode=lobby] #voice:not(.expanded) small{display:none}
+  .lounge{margin:12px auto 4px}
+  #table .hostTools{gap:6px}
+  #table .hostTools button{font-size:14px;padding-inline:5px}
+  #room .loungeActions{margin-top:5px;padding-block:5px max(env(safe-area-inset-bottom),6px);background:var(--felt)}
+  #room .loungeActions button{font-size:19px;min-height:50px}
+  .feltBand{min-height:85px;border-width:4px;margin:8px 1% 12px;gap:6%}
+  .feltBand strong{font-size:21px}
+  .feltBand small{font-size:13px}
+  .feltBand:before,.feltBand:after{width:26px;height:26px}
+}
+@media(max-width:610px){
+  .chairRow{gap:6px}
+  #room .lounge .seat,#room .lounge .vacant{flex-direction:column;flex-wrap:nowrap;gap:2px;min-height:86px;font-size:14px;line-height:1.35;padding:5px 3px}
+  #room .lounge .seat small{font-size:12px}
+  #room .lounge .vacant{gap:6px}
+  .seatFace{width:34px;height:34px}
+  #room .lounge .seat>div{width:100%}
+  #room[data-mode=lobby] .mast small{font-size:13px}
+}
+@media(max-width:360px){
+  .feltBand{gap:4%}
+  .feltBand strong{font-size:18px}
+  #room .loungeActions button{font-size:17px}
+  #table .hostTools button{font-size:13px;padding-inline:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .counter{animation:appear .32s ease-out}
+  #home .surprise:hover svg{animation:toss .42s steps(6)}
+  .seatFace{animation:arrive .32s steps(5)}
+  @keyframes toss{to{rotate:345deg}}
+  @keyframes arrive{from{translate:0 4px;opacity:.1}60%{translate:0 -3px}}
+}
+@media(prefers-reduced-motion:reduce){
+  #home *,dialog[open],#room{animation:none;transition:none}
+}

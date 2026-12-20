@@ -5,24 +5,44 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://couyizhuo-dice-666.frillyshore64.chatgpt.site/api; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta charset="utf-8">
+<meta name="theme-color" content="#1a1026">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>凑一桌 · 游戏大厅</title>
-<link rel="icon" href="die.svg?v=4.1.0">
-<link rel="preload" href="pixel.woff2?v=4.1.0" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=4.1.0">
-<link rel="stylesheet" href="desks.css?v=4.1.0">
-<script src="desks.js?v=4.1.0" defer></script><script src="tables.js?v=4.1.0" defer></script><script src="app.js?v=4.1.0" defer></script><script src="voice.js?v=4.1.0" defer></script>
+<link rel="icon" href="die.svg?v=4.2.0">
+<link rel="preload" href="pixel.woff2?v=4.2.0" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=4.2.0">
+<link rel="stylesheet" href="desks.css?v=4.2.0">
+<link rel="stylesheet" href="hall.css?v=4.2.0">
+<script src="qrcode.js?v=4.2.0" defer></script><script src="hall.js?v=4.2.0" defer></script>
+<script src="desks.js?v=4.2.0" defer></script><script src="tables.js?v=4.2.0" defer></script><script src="app.js?v=4.2.0" defer></script><script src="voice.js?v=4.2.0" defer></script>
 </head>
 <body>
 <div class="scene" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header>
- <div class="logo"><img src="die.svg?v=4.1.0" alt="">凑一桌</div>
- <nav><button id="audio" data-do="audio" aria-label="关闭音效"></button><button class="roomRules" data-do="rules"><span data-icon="book"></span>游戏规则</button></nav>
+ <div class="logo"><img src="die.svg?v=4.2.0" alt="">凑一桌</div>
+ <nav><button id="audio" data-do="audio" aria-label="关闭音效"></button><button class="roomRules" data-do="rules"><span data-icon="book"></span>游戏规则</button><button class="gold joinNow" data-do="join"><i data-icon="enter"></i>加入房间</button></nav>
 </header>
 <main>
 <section id="home">
- <div class="hallHead"><h1>游戏<span>大厅</span></h1><button class="violet" data-do="join"><i data-icon="enter"></i>加入房间</button></div>
+ <div class="hallHead">
+  <div class="counter"><h1>今晚玩<span>什么？</span></h1>
+   <button class="violet surprise" data-do="surprise" disabled><i data-icon="dice"></i>帮我挑一款</button>
+  </div>
+ </div>
+ <div id="browse">
+  <div class="browseTop"><h2>游戏大厅 <span id="gameCount" aria-live="polite"></span></h2>
+   <div class="filters">
+    <label><i data-icon="people"></i><select id="partySize" aria-label="按人数筛选">
+     <option value="0">人数不限</option><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option><option value="5">5 人</option><option value="6">6 人</option>
+    </select></label>
+    <label><i data-icon="clock"></i><select id="duration" aria-label="按时长筛选">
+     <option value="0">时长不限</option><option value="10">10 分内</option><option value="15">15 分内</option><option value="20">20 分内</option>
+    </select></label>
+   </div>
+  </div>
  <div id="library"><p>正在读取游戏列表…</p></div>
+  <div id="emptyShelf" hidden>没有符合条件的游戏<button data-do="resetFilters" class="purple">清除筛选</button></div>
+ </div>
 </section>
 <section id="room" hidden>
  <div id="bar"></div>
@@ -34,8 +54,8 @@
  </div>
 </section>
 </main>
-<footer><span id="status" role="status">连接中…</span><span id="version">v4.1.0</span></footer>
-<dialog><div id="content"></div><button class="close" data-do="close" aria-label="关闭"><i data-icon="close"></i></button></dialog>
+<footer><span id="status" role="status">连接中…</span><span id="version">v4.2.0</span></footer>
+<dialog aria-labelledby="modalTitle"><div id="content"></div><button class="close" data-do="close" aria-label="关闭"><i data-icon="close"></i></button></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>
 

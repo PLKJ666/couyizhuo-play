@@ -1,6 +1,7 @@
 const roomApi=document.querySelector('meta[name=room-api]')?.content || '/api'
 const $=s=>document.querySelector(s)
 const paths={
+  copy:'M8 8h12v13H8zM15 5V3H3v13h2',
   cards:'M9 5h11v16H9zM5 18 2 4l12-2M14.5 10l2.5 3-2.5 3-2.5-3z',
   people:'M8 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M1 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2M16 4q6 3 0 7m2 4q5 1 5 6',
   clock:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6v6l4 2',
@@ -43,9 +44,10 @@ function toast(s){
 }
 const modal=$('dialog')
 function show(title,html){
-  $('#content').innerHTML='<h2>'+title+'</h2>'+html+'<div id="feedback" role="status" hidden></div>'
+  $('#content').innerHTML='<h2 id="modalTitle" tabindex="-1" autofocus>'+title+'</h2>'+html+'<div id="feedback" role="status" hidden></div>'
   modal.showModal()
-  modal.querySelector('input')?.focus()
+  modal.scrollTop=0
+  $('#modalTitle').focus({preventScroll:true})
 }
 let catalog={},currentRules,listing=''
 const legacyInfo={
@@ -58,25 +60,6 @@ function pick(spec){
   document.title='凑一桌 · '+currentRules.title
   document.body.classList.toggle('office',currentRules.cover==='office')
 }
-function renderHall(games){
-  const signature=JSON.stringify(Object.values(games).map(s=>[s.game,s.version]))
-  if(signature===listing)return
-  listing=signature
-  catalog=Object.fromEntries(Object.values(games).map(s=>[s.game,describe(s)]))
-  const focus=params.get('game')
-  const list=Object.values(catalog).sort((a,b)=>Number(b.game===focus)-Number(a.game===focus))
-  $('#library').innerHTML=list.map(s=>`<article class="poster">
-    <div class="cover ${s.cover} art-${s.game}">${s.cover==='chase'?'<canvas width="192" height="104" aria-hidden="true"></canvas>':''}
-      <b>${esc(s.genre)}</b></div>
-    <div class="blurb">
-      <h2>${esc(s.title)}</h2>
-      <div class="facts">${icon('people')}${s.minPlayers}–${s.maxPlayers} 人 ${icon('clock')}${s.minutes} 分钟</div>
-      <p>${esc(s.intro)}</p>
-      <div class="launch">${button('open-'+s.game,icon('plus')+'创建房间','gold')}${button('info-'+s.game,'规则','purple')}</div>
-    </div></article>`).join('')
-  document.querySelectorAll('.cover canvas').forEach(paintCity)
-  if(!state)document.title='凑一桌 · '+(catalog[focus]?.title||'游戏大厅')
-}
 async function switchMenu(){
   const rev=state.rev
   show('换个游戏','<p class="loading">读取游戏大厅…</p>')
@@ -87,7 +70,8 @@ async function switchMenu(){
     if(state?.rev!==rev){modal.close();return toast('座位已更新，请重新选择游戏')}
     renderHall(data.games)
     show('换个游戏','<p>保留房间、座位、聊天和语音。</p>'+Object.values(catalog).filter(s=>s.game!==state.rules.game)
-      .map(s=>button('swap-'+s.game,esc(s.title)+'　'+s.minPlayers+'–'+s.maxPlayers+' 人','purple wide')).join(''))
+      .map(s=>button('swap-'+s.game,coverArt(s)+'<span>'+esc(s.title)+gameFacts(s)+'</span>','swapTicket',state.players.length>s.maxPlayers)).join(''))
+    document.querySelectorAll('.swapTicket canvas').forEach(paintCity)
   }catch{toast('读取失败，请重试')}
 }
 const rules=(spec=state?.rules||currentRules)=>{
@@ -107,20 +91,6 @@ const rules=(spec=state?.rules||currentRules)=>{
 }
 const params=new URLSearchParams(location.search)
 let code=params.get('room')||'',token=sessionStorage['seat'+code],state,locked=false,serial=0,choice
-function entry(join,room=''){
-  show(join?'加入房间':esc(currentRules.title)+' · 开桌',`<form id="entry">
-  ${join?'<label>房间号<input name="code" placeholder="输入 6 位房间号" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required value="'+esc(room)+'"></label>':''}
-  <label>你的昵称<input name="nick" placeholder="给自己取个名字" maxlength="10" autocomplete="off" required value="${esc(localStorage.nick||'')}"></label>
-  <button class="gold wide">${join?'加入房间':'创建房间'}</button></form>`)
-  if(room) modal.querySelector('[name=nick]').focus()
-  $('#entry').onsubmit=e=>{
-    e.preventDefault()
-    const name=e.target.nick.value.trim()
-    if(!name) return toast('请填写昵称')
-    localStorage.nick=name
-    request(join?'join':'create',{name,code:e.target.code?.value,game:currentRules?.game})
-  }
-}
 function connection(ok) {
   $('#status').textContent=ok?'服务器在线':'连接中断，正在重试…'
   $('#status').classList.toggle('online',ok)
@@ -135,6 +105,10 @@ function clearSeat(){
   document.title='凑一桌 · 游戏大厅'
   listing=''
   $('#room').hidden=true;$('#home').hidden=false;modal.close()
+  if(Object.keys(catalog).length)renderHall(catalog)
+  window.scrollTo(0,0)
+  clearTimeout(pollTimer)
+  pollTimer=setTimeout(poll,200)
 }
 async function request(type,args={}) {
   if(locked){if(type!=='state'&&type!=='ping')toast('正在同步，请稍后重试');return}
@@ -164,6 +138,8 @@ async function request(type,args={}) {
     }
     const before=state
     if(before?.rules.game!==d.rules.game){pick(d.rules);modal.close()}
+    if(before?.phase==='lobby'&&d.phase!=='lobby'&&modal.open)modal.close()
+    if(before?.phase==='lobby'&&d.phase==='lobby'&&before.players.length<d.players.length)tone([520,780])
     state=d;window.talk?.sync(d)
     if(before?.rev!==d.rev || d.token) {
       if(d.options?.length&&!before?.options?.length&&d.turn===null)tone([510,700])
@@ -183,26 +159,18 @@ async function request(type,args={}) {
     }
     if(type==='chat') $('#speak input').value=''
   } catch(err) {
-    if(id===serial){connection(false);if(!poll) toast('连接失败，请重试');console.warn(err)}
+    if(id===serial){
+      connection(false)
+      if(type==='ping'&&!listing)$('#library').innerHTML='<p>游戏列表加载失败</p>'+button('reloadHall','重新加载','purple')
+      if(!poll) toast('连接失败，请重试')
+      console.warn(err)
+    }
   } finally {if(!poll)locked=false}
 }
 function url(){
   const link=new URL(location.href)
   if(state.lan && ['localhost','127.0.0.1','[::1]'].includes(link.hostname))link.hostname=state.lan
   return link.href
-}
-async function invite(){
-  const link=url()
-  show('邀请朋友',`<p>房间号　<strong>${code}</strong></p><input aria-label="邀请链接" readonly value="${esc(link)}">
-    <p>${/^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/.test(new URL(link).hostname)?'请朋友连接同一局域网，再打开链接。':'把链接分享给朋友，输入昵称就能入座。'}</p>`+button('copy','复制链接','gold wide'))
-  await copy()
-}
-async function copy(){
-  const input=$('#content input')
-  input.select()
-  try{await navigator.clipboard.writeText(input.value)}
-  catch{if(!document.execCommand('copy'))return toast('请长按或手动复制链接')}
-  toast('邀请链接已复制')
 }
 const patterns=['','5','19','159','1379','13579','134679']
 function die(f,hit=false){
@@ -218,26 +186,20 @@ function drawRoom(){
   const {players,host,me,phase,turn,bid,round,result}=state
   const spec=state.rules||currentRules
   const owner=host===me,lobby=phase==='lobby',mine=turn===me
-  const bots=players.filter(p=>p.bot).length,office=describe(spec).layout==='cards'
+  const office=describe(spec).layout==='cards'
   roomFrame(spec,lobby)
-  const switcher=owner&&(lobby||phase==='end')?button('switchGame','换个游戏','purple swap'):''
-  if(state.board&&!lobby)return renderAdventure(switcher)
-  if(office&&!lobby)return renderOffice(switcher)
+  if(lobby)return lounge(describe(spec),owner)
+  const switcher=owner&&phase==='end'?button('switchGame','换个游戏','purple swap'):''
+  if(state.board)return renderAdventure(switcher)
+  if(office)return renderOffice(switcher)
   const seats=players.map((p,i)=>`<div class="seat ${p.seat===turn?'active':''}">
     <div class="seatname"><span class="portrait c${p.seat}">${i+1}</span><b>${esc(p.name)}${p.seat===me?'（我）':''}</b></div>
-    <small>${!p.online?'已掉线':p.bot?'陪玩':p.seat===host?'房主':lobby?'已入座':'桌友'}</small>
-    ${!p.online&&owner?button('drop'+p.seat,'移出','plain'):lobby?'':`<span class="coins">${p.coins}</span>`}
+    <small>${!p.online?'已掉线':p.bot?'陪玩':p.seat===host?'房主':'桌友'}</small>
+    ${!p.online&&owner?button('drop'+p.seat,'移出','plain'):`<span class="coins">${p.coins}</span>`}
     ${result?'<div class="shown">'+p.dice.map(f=>die(f,f===bid.f||f===spec.flow?.wild)).join('')+'</div>':''}
     </div>`).join('')
   let message='', controls=''
-  if(lobby){
-    const ready=players.length>=spec.minPlayers&&players.every(p=>p.online)
-    message='等待开局 · '+players.length+' / '+spec.maxPlayers+' 人'
-    controls=owner?button('start','开始游戏','gold wide',!ready)+
-      '<p>'+(ready?'人齐了就开桌吧':players.length<spec.minPlayers?'还差 '+(spec.minPlayers-players.length)+' 人开局':'等待掉线玩家回来')+'</p>'+
-      (bots<2&&players.length<spec.maxPlayers?button('addBot',bots?'+ 再加一位陪玩':'+ 添加猫店长陪玩','plain'):'')+
-      (bots?button('removeBot','请一位陪玩休息','plain'):''):'<p>等待房主开始游戏…</p>'
-  }else if(result){
+  if(result){
     message=phase==='end'?who(result.loser)+(spec.schema===2?' '+esc(spec.flow.loserText):' 今晚买单！'):who(result.loser)+' 输了本轮，金币 −'+(result.lost??spec.loss)
     controls=result.exact?'<p>'+who(result.caller)+' 猜刚好 '+bid.n+' 个 '+bid.f+'，实际 '+result.total+' 个 · '+(result.hit?'猜中':'没猜中')+'，'+who(result.loser)+' 扣 '+result.lost+' 枚</p>'+ (owner?button(phase==='end'?'reset':'next',phase==='end'?'返回大厅 · 再来一局':'下一轮','gold wide'):'<p>等待房主继续…</p>'):(spec.flow?.wild?'<div class="wildBanner">本轮计入 '+(bid.f===spec.flow.wild?'所有 '+bid.f+' 点':bid.f+' 点与万能 '+spec.flow.wild+' 点')+'</div>':'')+`<p>${who(result.caller)} 质疑了 ${who(bid.seat)} 的「${bid.n} 个 ${bid.f}」<br>全桌有 <strong>${result.total} 个${spec.flow?.wild?'匹配点数':' '+bid.f+' 点'}</strong>，质疑${(result.matched===false||result.matched===undefined&&result.total<bid.n)?'成功':'失败'}</p>`+
       (owner?(phase==='end'?button('reset','返回大厅 · 再来一局','gold wide'):button('next','下一轮','gold wide')):'<p>等待房主继续…</p>')
@@ -250,9 +212,9 @@ function drawRoom(){
       controls+='<div id="picker"></div>'
     }
   }
-  $('#table').innerHTML=`${deskTitle(lobby?describe(spec).genre:'第 '+round+' 轮')}${turnMessage(message,mine&&!result)}
+  $('#table').innerHTML=`${deskTitle('第 '+round+' 轮')}${turnMessage(message,mine&&!result)}
     <div class="seats">${seats}</div><div class="controls">${controls}${state.trail?dieHistory():''}${switcher}</div>
-    ${!lobby&&phase!=='end'&&owner?button('cancel','结束本局','plain cancel'):''}`
+    ${phase!=='end'&&owner?button('cancel','结束本局','plain cancel'):''}`
   if($('#picker')) picker()
 }
 function picker(){
@@ -279,18 +241,33 @@ document.addEventListener('click',e=>{
   tone([480])
   if(act==='audio')return
   if(act.startsWith('open-')){pick(catalog[act.slice(5)]);return entry(false)}
-  if(act.startsWith('info-'))return rules(catalog[act.slice(5)])
+  if(act.startsWith('info-')){
+    const selected=catalog[act.slice(5)]
+    rules(selected)
+    const go=$('#content .gold')
+    go.textContent='创建房间'
+    go.dataset.do='preview-'+selected.game
+    return
+  }
+  if(act.startsWith('preview-')){pick(catalog[act.slice(8)]);return entry(false)}
   if(act==='switchGame')return switchMenu()
   if(act.startsWith('swap-')){modal.close();return request('switchGame',{game:act.slice(5)})}
   if(act.startsWith('card-')||act.startsWith('target-')||act.startsWith('skill-')||act==='playCard'||act==='work')return officeClick(act)
   if(act==='rules')return rules()
-  if(act==='close')return modal.close()
+  if(act==='close'){if(!$('#entry[aria-busy]'))modal.close();return}
   if(act==='create'||act==='join')return entry(act==='join',code)
-  if(act==='invite')return invite()
-  if(act==='copy')return copy()
-  if(act==='exit')return confirmAction('leave','离开房间？','离开会释放座位，正在进行的对局将结束。')
+  if(act==='invite'||act==='seatInvite')return invite()
+  if(act==='copy'||act==='copyCode')return copy(act==='copyCode')
+  if(act==='sendInvite')return sendInvite()
+  if(act==='surprise')return surprise()
+  if(act==='reloadHall')return request('ping')
+  if(act==='resetFilters'){
+    $('#partySize').value=$('#duration').value=0
+    return filterShelf()
+  }
+  if(act==='exit')return confirmAction('leave','离开房间？',state.phase==='lobby'?'离开后，这个座位将留给其他朋友。':'离开会释放座位，正在进行的对局将结束。')
   if(act==='cancel')return confirmAction('reset','结束本局？','本局进度将清空，所有人回到房间大厅。')
-  if(act.startsWith('drop'))return confirmAction('remove'+act.slice(4),'移出掉线玩家？','正在进行的对局将结束。')
+  if(act.startsWith('drop'))return confirmAction('remove'+act.slice(4),'移出掉线玩家？',state.phase==='lobby'?'将释放这位桌友的座位。':'正在进行的对局将结束。')
   if(act==='more'||act==='less'||act.startsWith('face')){
     if(act.startsWith('face'))choice.f=Number(act.slice(4))
     else choice.n+=act==='more'?1:-1
@@ -311,6 +288,14 @@ async function poll(){
   if(!locked)await request(token?'state':'ping')
   schedulePoll()
 }
+$('#partySize').onchange=$('#duration').onchange=filterShelf
+modal.addEventListener('cancel',e=>{if($('#entry[aria-busy]'))e.preventDefault()})
+modal.addEventListener('close',()=>{
+  if(!state&&!token&&code){
+    code=''
+    history.replaceState(null,'',location.pathname)
+  }
+})
 if(code&&!token)entry(true,code)
 poll()
 
