@@ -9,11 +9,13 @@ function handleAdventure(act){
     if(state.options.some(x=>x.key===key)){
       plan.justProbed=key.startsWith('probe-')
       tone([410,630])
-      return request('choose',{step,key})
+      const opt=state.options.find(x=>x.key===key)
+      return request('choose',{step,key,...(plan.build&&opt.ward?{build:true}:{}),...(plan.brace&&opt.mask?{brace:true}:{})})
     }
     return
   }
   if(act==='confirm'&&plan.key)return handleAdventure('go-'+plan.key)
+  if(act==='build'||act==='brace')plan[act]=!plan[act]
   if(act.startsWith('select-')){
     const key=act.slice(7)
     const opt=state.options.find(x=>x.key===key)
@@ -22,7 +24,7 @@ function handleAdventure(act){
     plan.key=key
   }
   if(act.startsWith('role-')){
-    plan.role=act.slice(5)
+    plan.role=act.slice(5);plan.build=false
     const opts=state.options.filter(x=>x.role===plan.role)
     plan.key=opts.length===1?opts[0].key:null
   }
@@ -73,6 +75,7 @@ function voyagePanel(b,me,opts){
   return `<div class="seaDesk">${seaView(b)}
     <div class="seaStats"><div>船上<strong>${me.loot} 金</strong></div><div>独返悬赏<strong>${b.bounty} 金</strong></div><div>沉船风险<strong>${b.danger}%</strong></div></div>
     <div class="route">${route}</div>
+    ${b.drift!=null?'<small>漂流箱 '+b.drift+' 金 · 返航者平分零头</small>':''}
     <small>${me.stash?'满 4 金可寄存一次 · ':''}预警 · ${b.risks.map(esc).join(' / ')||'暂时安全'}　同一灾害再现即沉船</small>
   </div>
   ${opts.length?'<div class="pickrow">'+opts.map(x=>actionCard(x,x===selected)).join('')+'</div>'+
@@ -91,10 +94,13 @@ function courtPanel(b,me,opts){
   const targets=opts.filter(x=>x.role===plan.role&&x.target!==null)
   const selected=opts.find(x=>x.key===plan.key)
   const choices=targets.map(x=>button('tbl-select-'+x.key,seatChip(x.target)+who(x.target),'chip'+(selected===x?' chosen':''))).join('')
+  const ward=opts.find(o=>o.role===plan.role)?.ward
+  const build=ward?me.wards.includes(ward)?'<p class="guide">'+ward+' 已建 · 本轮收入 +2</p>':
+    button('tbl-build',(plan.build?'✓ ':'')+'花 3 声望建'+ward,'chip'+(plan.build?' chosen':''),me.prestige<3):''
   const locked=me.mine?.split('-')
   return `${state.result?'':'<div class="courtDesk">本轮受宠　<b>'+sigils[b.favor]+' '+esc(roleName(b.favor))+'</b>　'+(state.rules.twist==='intrigue'?'独宠才加 ':'额外 +')+state.rules.config.favorBonus+' 声望'+(state.rules.twist==='intrigue'?' · 护驾 +2':'')+'</div>'}
     ${opts.length?'<div class="courtPack">'+cards+'</div>'+(choices?'<div class="targets">指定对象 '+choices+'</div>':'')+
-       sendChoice(selected?'派出'+selected.label+(selected.target===null?'':' · '+state.players.find(p=>p.seat===selected.target).name):targets.length?'请选择对象':'选择一位廷臣',!selected):locked&&!state.result?
+       build+sendChoice(selected?(plan.build?'建'+ward+' · ':'')+'派出'+selected.label+(selected.target===null?'':' · '+state.players.find(p=>p.seat===selected.target).name):targets.length?'请选择对象':'选择一位廷臣',!selected):locked&&!state.result?
        '<div class="secretPanel">已锁定 · '+esc(roleName(locked[0]))+(locked[1]?' → '+who(Number(locked[1])):'')+'</div>':''}
     ${b.report?'<div class="report"><b>第 '+(state.result?state.round:state.round-1)+' 轮揭晓</b>'+
      b.report.map(x=>'<div class="edict"><span>'+who(x.seat)+' · '+esc(roleName(x.role))+(x.target!==null?' → '+who(x.target):'')+' '+x.notes.map(esc).join(' ')+'</span><strong>'+(x.gain>=0?'+':'')+x.gain+'</strong></div>').join('')+'</div>':''}
@@ -113,7 +119,7 @@ function minePanel(b,me,opts){
     const dest=exact||(plan.tool==='lay'&&opts.find(x=>x.cell===i&&x.mask&&x.slot===plan.slot))
     const survey=plan.secret&&me.survey[i]
     const shown=b.revealed[i]||survey
-    const mark=gate?esc(shown||'?'):i===14?'起':v?shaft(v):dest?.mask?shaft(dest.mask):'·'
+    const mark=gate?esc(shown||'?'):i===14?'起':v?shaft(v)+(b.braces?.includes(i)?'<i class="braceMark">梁</i>':''):dest?.mask?shaft(dest.mask):'·'
     return '<button aria-label="'+coords(i)+(dest?' '+esc(dest.label):'')+'" class="mineCell'+
       (gate?' gate':'')+(b.latest===i?' recent':'')+(v&&!b.connected.includes(i)?' lost':'')+
       (shown==='金'?' rich':'')+(dest?(exact?' legal':' legal angled'):'')+(selected?.cell===i?' marked':'')+'" '+
@@ -128,12 +134,13 @@ function minePanel(b,me,opts){
   return `<div class="mineTop"><b>${glyph('lantern')} 矿灯 · 剩 ${b.left} 步</b>${button('tbl-private',plan.secret?'收起身份':'查看身份','chip')}</div>
     ${plan.secret?'<div class="secretPanel">'+role+(secret?'　探测结果 '+secret:'')+'</div>':''}
     <div class="mineGrid">${grid}</div>
-    <small>亮路连通入口 · ${b.supplies?'首通空门补 3 步':'暗路已断开'} · 内鬼 ${b.spies} 人</small>
+    <small>${b.braces?'梁标记代表不可拆':'亮路连通入口'} · ${b.supplies?'首通空门补 3 步':'暗路已断开'} · 内鬼 ${b.spies} 人</small>
     ${opts.length?'<div class="tileRow">'+tiles+button('tbl-rotate','旋转 ↻','chip',plan.tool!=='lay')+button('tbl-auto',selected?.mask?'下一处':'找落点','chip',!canLay)+'</div>'+
       '<div class="targets">'+button('tbl-probe','探门 ×'+me.probe,'chip'+(plan.tool==='probe'?' chosen':''),!opts.some(x=>x.key.startsWith('probe-')))+
       button('tbl-blast','拆路 ×'+me.blast,'chip'+(plan.tool==='blast'?' chosen':''),!opts.some(x=>x.key.startsWith('blast-')))+
       button('tbl-select-skip-'+plan.slot,'弃换所选','chip',plan.tool!=='lay')+'</div>'+
-      sendChoice(selected?'确认'+selected.label+(selected.cell===undefined?'':' · '+coords(selected.cell)):hint,!selected):state.result?'':'<div class="tileRow">你的手牌 '+tiles+'</div>'}`
+      (b.braces&&me.blast&&selected?.mask?button('tbl-brace',(plan.brace?'✓ ':'')+'用拆路机会加固新路','chip'+(plan.brace?' chosen':'')):'')+
+      sendChoice(selected?'确认'+(plan.brace&&selected.mask?'架梁并':'')+selected.label+(selected.cell===undefined?'':' · '+coords(selected.cell)):hint,!selected):state.result?'':'<div class="tileRow">你的手牌 '+tiles+'</div>'}`
 }
 function renderAdventure(switcher){
   const {board:b,players,phase,me,turn,round,result,host,options:opts,rules:s}=state
@@ -146,14 +153,14 @@ function renderAdventure(switcher){
   const locked=players.filter(p=>p.locked).length
   const active=players.filter(p=>p.sailing!==false).length
   const title={spotlight:'第 '+round+' / '+s.config?.cycles+' 圈',fuse:'第 '+round+' 轮',voyage:'航次 '+round+' / '+s.config.voyages,court:'朝会 '+round+' / '+s.config.councils,mine:'第 '+round+' 轮'}[mode]
-  const status=result?esc(result.reason):turn===null?
+  const status=result?esc(result.reason):b.stage==='talk'?'揭票 · 自由讨论':turn===null?
     (mine?mode==='spotlight'?'请投票':'请暗选':'等待其他玩家')+' · '+locked+'/'+active+' 已锁定':turn===me?'轮到你了':'轮到 '+who(turn)
   const seats=players.map(p=>{
     const stats={
       spotlight:p.points!=null?p.votes+' 票 · '+p.points+' 分':'人气 '+p.votes,
       fuse:'♥ '+p.life+'　★ '+p.stars+'　盾 '+p.armor,
       voyage:'金库 '+p.bank+' · '+(p.sailing?'在船 '+p.loot:'已返航'),
-      court:'声望 '+p.prestige+' · 已派 '+(p.used?.length||0),
+      court:'声望 '+p.prestige+(p.wards?.length?' · '+p.wards.join('、'):' · 已派 '+(p.used?.length||0)),
       mine:result?(p.spy?'黑心矿工':'勘探队'):'探 '+p.probe+' · 拆 '+p.blast
     }[mode]
     const done=p.locked&&!result
@@ -185,10 +192,12 @@ function spotlightPanel(b,me,opts){
   const cards=opts.map(o=>button('tbl-select-'+o.key,(o.key.startsWith('vote-')?seatChip(Number(o.key.slice(5))):'')+(o.rare?'冷门 · ':'')+esc(o.label),'chip'+(o===picked?' chosen':''))).join('')
   const action=opts.length?'<div class="questions '+(voting?'ballot':'')+'">'+cards+'</div>'+
     sendChoice(picked?(voting?'锁定 · ':picked.key==='pass'?'':'公开 · ')+picked.label:voting?'请选择一位朋友':'请挑一个话题',!picked):''
-  const previous=last?'<div class="resultsSlip"><small>上题揭晓</small><b>'+esc(last.question)+'</b>'+
+  const previous=last?'<div class="resultsSlip"><small>'+(b.stage==='talk'?'本题揭晓':'上题揭晓')+'</small><b>'+esc(last.question)+'</b>'+
     last.tally.map(x=>'<div class="tally"><span>'+who(x.seat)+'</span><meter min="0" max="'+state.players.length+'" value="'+x.votes+'"></meter><strong>'+x.votes+' 票'+(x.points!=null?' · '+x.points+' 分':'')+'</strong></div>').join('')+
     (last.tally[0].votes?'<p>加映 · '+esc(last.encore)+'<br>自由参与，随时跳过</p>':'大家都弃权了')+'</div>':''
   if(state.result)return previous
+  if(b.stage==='talk')return previous+'<div class="promptDesk"><b>聊聊这题</b><small>可以开麦或发消息，也可以跳过</small></div>'+
+    (opts.length?buttonRack(button('tbl-go-next','聊完了，继续','gold submitTurn')):'<p class="guide">等房主继续</p>')
   const locked=me.mine==='abstain'?'你已弃权':me.mine?'你的票投给了 '+who(Number(me.mine.slice(5))):''
   return (voting?'':previous)+'<div class="promptDesk">'+glyph('mic')+'<small>本次主持 · '+who(b.speaker)+'</small><b>'+
     (voting?esc(b.question):opts.length?'挑一道题给全桌':'等主持人揭题')+'</b><small>'+
@@ -221,7 +230,7 @@ function responseDesk(q,active){
   const first=freshPair(q.sender,q.receiver)
   const audit=q.kind==='audit'
   const head='<div class="agreement response">'+(audit?glyph('stamp'):contractSplit(q.share))+'<small>'+who(q.sender)+' · '+esc(q.card)+(q.skill?' ＋ '+esc(q.skill):'')+'</small><b>'+
-   (audit?'要动用本局唯一的审计吗？':(q.counter?'还价':'合同')+' · '+who(q.sender)+' '+(7-q.share)+' 万，'+who(q.receiver)+' '+q.share+' 万')+'</b>'+(first?'<small>首次合作 · 签约双方各另得 2 万</small>':'')+'<p>'+esc(q.text)+'</p>'
+   (audit?'要动用本局唯一的审计吗？':(q.counter?'还价':'合同')+' · '+who(q.sender)+' '+(7-q.share)+' 万，'+who(q.receiver)+' '+q.share+' 万')+'</b>'+(q.swap?'<small>签约同时交换牌照 · '+state.players.find(p=>p.seat===q.sender).permit+' 换 '+state.players.find(p=>p.seat===q.receiver).permit+'</small>':'')+(first?'<small>首次合作 · 签约双方各另得 2 万</small>':'')+'<p>'+esc(q.text)+'</p>'
   const wait='<small>等待 '+who(state.turn)+(audit?' 决定是否审计':' 签字')+'</small>'
   if(!active)return head+wait+'</div>'
   if(audit)return head+'<small>审计将取消红牌效果，你得 1 奖金。附加技能仍生效。</small><div class="moves">'+button('reply-allow','放行','purple')+button('reply-veto','审计拦下','gold')+'</div></div>'
@@ -245,20 +254,25 @@ function missionDesk(c,self,mine){
   const z=c.interception
   const recap=z?'<div class="recap">第 '+z.day+' 天 · 老板在'+routeNames[z.path]+' · '+(z.hit?'命中 +'+z.gain:z.picked===null?'平票错过':'扑空')+'<br>'+z.tally.map((n,i)=>routeNames[i]+' '+n+' 票').join('　')+'</div>':''
   const info=repair?c.alert!=null?moduleNames[c.alert]+' 告急 · 已修 '+c.crew+' 人 · 两人 +2，无人 −2':'换舱接力 +1 · 超额维修不保留':state.result?'':(state.rules.twist==='finder'?'全队命中，投对的人薪资 +2<br>':'')+(c.tips.length?c.tips.map(esc).join('　')+'<br>':'')+'仅你可见 · 老板不在'+routeNames[self.tip]
+  const block=!repair&&mine&&self.block?button('block',(turnDraft.block?'✓ ':'')+'路障 · 双票','chip'+(turnDraft.block?' chosen':'')):''
+  const schedule=mine&&state.rules.club==='schedule'&&state.round<state.rules.rounds?
+    '<div class="officeRow">预约下班 +1 '+moduleNames.map((name,i)=>button('book-'+i,name,'chip'+(turnDraft.book===i?' chosen':''))).join('')+'</div>':''
   const broadcast=!repair&&mine?button('broadcast',turnDraft.broadcast?'✓ 随牌公开':'随牌公开','chip'+(turnDraft.broadcast?' chosen':'')):''
-  return '<div class="mission '+(repair?'ship':'hunt')+'">'+recap+(state.result&&!repair?'':'<small>'+info+'</small><div class="laneRow">'+lanes+'</div>'+broadcast)+'</div>'
+  return '<div class="mission '+(repair?'ship':'hunt')+'">'+recap+(state.result&&!repair?'':'<small>'+info+'</small><div class="laneRow">'+lanes+'</div>'+broadcast+block+schedule)+'</div>'
 }
 function officePlan(s,c,self,card){
   if(s.variant==='bargain'&&card?.color==='blue'){
     const n=turnDraft.share??3
-    return '<div class="agreement">我分 '+(7-n)+' 万，给对方 '+n+' 万'+(freshPair(state.me,turnDraft.target)?' · 首签各 +2':'')+contractSplit(n)+splitButtons(n,'share')+'</div>'
+    const other=state.players.find(p=>p.seat===turnDraft.target)
+    const swap=self.permit&&other&&other.permit!==self.permit?button('swapPermit',(turnDraft.swapPermit?'✓ ':'')+'附带交换 · '+self.permit+' 换 '+other.permit,'chip'+(turnDraft.swapPermit?' chosen':'')):''
+    return '<div class="agreement">我分 '+(7-n)+' 万，给对方 '+n+' 万'+(freshPair(state.me,turnDraft.target)?' · 首签各 +2':'')+contractSplit(n)+splitButtons(n,'share')+swap+'</div>'
   }
   if(s.variant==='systems'||s.variant==='chase'){
     const i=turnDraft.slot
     if(i===undefined)return '<p class="guide">'+(c.parts?'请选择要维修的舱段':'请秘密选择堵截点')+'</p>'
-    if(!c.parts)return '<p class="guide">秘密堵截 · '+routeNames[i]+'</p>'
+    if(!c.parts)return '<p class="guide">秘密堵截 · '+routeNames[i]+(turnDraft.block?' ×2':'')+'</p>'
     const calc=def=>def?.effects.find(x=>x[0]==='pool')?.[1]||0
-    const sum=calc(card)+calc(s.skills.find(x=>x.id===turnDraft.skill))+Number(c.previous!==undefined&&c.previous!==i)
+    const sum=Number(self.booked===i)+calc(card)+calc(s.skills.find(x=>x.id===turnDraft.skill))+Number(c.previous!==undefined&&c.previous!==i)
     const room=c.threshold/3-c.parts[i]
     return card?'<p class="guide">'+moduleNames[i]+' · 实修 +'+Math.min(room,sum)+(room<sum?' · 溢出 '+(sum-room):'')+'</p>':''
   }

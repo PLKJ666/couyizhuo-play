@@ -115,7 +115,7 @@ const lessonBook={
 function lessonFor(spec){
   const lesson=lessonBook[spec.game]
   if(lesson?.version===spec.version)return lesson
-  if(!lesson||!spec.twist||spec.version!==lesson.version.replace('.0.0','.1.0'))return null
+  if(!lesson||!spec.twist||spec.version!==lesson.version.replace('.0.0',spec.club?'.2.0':'.1.0'))return null
   const next={...lesson,steps:[...lesson.steps],drills:[...lesson.drills],version:spec.version,
     watch:lesson.watch,labels:[...lesson.labels,'进阶玩法']}
   if(spec.game==='crown'){
@@ -129,7 +129,7 @@ function lessonFor(spec){
     next.steps[0]='选普通题或冷门题，也可以跳过本次主持。'
     next.drills[1]=['主持人选了冷门题','我刚好收到一票，得几分？',['1 分','2 分'],1,'只有刚好一票才额外加一分。']
   }
-  if(spec.game==='boss-run')next.steps[2]=next.steps[2].replace('× 20','× 22')
+  if(spec.game==='boss-run')next.steps[2]=next.steps[2].replace('× 20',spec.club?'× 23':'× 22')
   if(spec.game==='money-trail')next.drills[0]=[next.drills[0][0],'不算首签奖励，合同里你分多少？',...next.drills[0].slice(2)]
   if(spec.game==='time-bomb'){
     next.steps[1]='选择抽牌或换顶。也可花星章把牌顶留给下家。'
@@ -137,6 +137,32 @@ function lessonFor(spec){
   }
   if(spec.game==='dice')next.steps[2]='普通质疑时，够数你扣 1 金，不够上家扣 1 金。'
   if(spec.game==='pirates')next.steps[1]='暗选探险、返航，或在有足够金币时寄存并留船。'
+  if(spec.club){
+    next.labels.push(({"attrition":"输家减骰","seal":"叫一封斋","encore":"揭票后聊一轮","brace":"支护矿道","flotsam":"漂流箱","trick":"私藏手牌","wards":"建设城区","road":"封路追踪","schedule":"预排下一班","license":"牌照换约","mandate":"个人胜利资格"})[spec.club]||'本桌约定')
+    if(spec.club==='seal'){
+      next.steps[0]='叫过 1 后本轮封斋。开盅时只数本点。'
+      next.watch='下一轮 1 再次万能。叫 1 永远只数 1。'
+      next.drills[0]=['未封斋 · 手里有 1、1、6、6、3',...next.drills[0].slice(1)]
+      next.drills[1]=['上家已叫过 1 · 你有 1、1、6、6、3','现在改叫 6，手里算几颗？',['4 颗','2 颗'],1,'封斋持续到本轮结束，不再把 1 当成 6。']
+    }
+    if(spec.club==='attrition')next.steps[0]='首轮摇三骰，之后剩几金就摇几颗。先看本轮骰子总数。'
+    if(spec.club==='mandate'){
+      next.goal='保住公司，完成秘密目标，再比奖金。'
+      next.steps[0]='点秘密目标。没完成就不能争冠，先想好要留哪些牌。'
+      next.watch='公司倒闭全桌输。公司存活但没人达标，也没有个人赢家。'
+    }
+    if(spec.club==='schedule')next.drills[0]=['接力和预约都命中 · 引擎还差 5','维修牌修 3 点，实际修多少？',['4 点','5 点'],1,'换舱接力与履约各加 1，实修仍受缺口限制。']
+    if(spec.club==='encore')next.steps[2]='一起揭票后可以聊天。由房主点继续，不想说也可以跳过。'
+    if(spec.club==='flotsam')next.steps[2]='宝箱均分后的零头进漂流箱，下一批返航者平分。重复灾害会损失船上金币。'
+    if(spec.club==='wards')next.steps[1]='暗选廷臣，指定目标后可决定是否花 3 声望建城区。'
+    if(spec.club==='road'){
+      next.steps[0]='排除昨日地点，交换情报，路障能让本次选点多算一票。'
+      next.steps[2]='票数唯一最高的地点才会出动。线索达到桌面目标，当天还要堵对人。'
+    }
+    if(spec.club==='license')next.steps[0]='看大家的牌照和需求，蓝色合同可附带牌照互换。'
+    if(spec.club==='brace')next.watch='预览新路时可点架梁。确认后这条路不能拆，你也会失去拆路机会。'
+    if(spec.club==='trick')next.steps[1]='可以抽牌、换顶、付星章跳过，或打出一次性的私藏手牌。'
+  }
   return next
 }
 const hintKey=s=>'tips.'+s.game+'.'+s.version
@@ -274,6 +300,7 @@ function coachStep(s,lesson){
   const {board:b,players,me,turn,offer,company,bid,options}=state
   const self=players.find(p=>p.seat===me)
   if(b){
+    if(b.stage==='talk')return [options?.length?'票数已公开。聊完后点继续。':'和朋友聊聊这题，等房主继续。']
     if(!options?.length){
       if(s.game==='pirates'&&!self.sailing)return ['已返航，金库安全。等下一航再上船。']
       if(s.game==='besties'&&b.stage!=='vote')return ['等主持人出题，题目公开后再匿名投票。']
@@ -287,7 +314,7 @@ function coachStep(s,lesson){
         besties:b.stage==='vote'?'确认后锁票，全桌只看见票数。':'确认后执行所选操作，出题会让全桌看到题目。',
         crown:'核对派出人选，确认后本局不能再用这位廷臣。',
         miners:b.supplies?'行动消耗一步。首次接通空门能补灯。':'核对操作和位置，确认后矿灯会少一步。',
-        'time-bomb':plan.key==='pass'?'本局只有一次，确认后立刻轮到下家。':b.stage==='bury'?'确认藏回位置后轮到下一人。':plan.key==='draw'?'确认后立即抽牌，抽到炸弹会自动检查防爆服。':'换顶会把第一张移到底部，接着抽牌。'
+        'time-bomb':['mix','dive'].includes(plan.key)?'确认后消耗应急牌并立即抽牌。':plan.key==='pass'?'本局只有一次，确认后立刻轮到下家。':b.stage==='bury'?'确认藏回位置后轮到下一人。':plan.key==='draw'?'确认后立即抽牌，抽到炸弹会自动检查防爆服。':'换顶会把第一张移到底部，接着抽牌。'
       }
       return [confirm[s.game],'.dock']
     }
@@ -299,7 +326,7 @@ function coachStep(s,lesson){
         return [plan.secret?'看完身份请收起，再选矿道牌。':'先看身份。选牌后点亮格，或点「找落点」预览。','.tileRow']
       case 'besties':return [b.stage==='vote'?'选一位桌友或弃权，确认前可以改票。':'选一题给大家，也可以跳过，再点确认。','.questions']
       case 'crown':return plan.role?['再点一位目标，选好后确认派出。','.targets']:['看本轮受宠加成，点一位还没用过的廷臣。','.courtPack']
-      case 'pirates':return ['选返航存钱或继续探险。只有独自返航才有悬赏。','.pickrow']
+      case 'pirates':return [b.drift?'漂流箱有 '+b.drift+' 金，这次返航的人平分。':'选返航存钱或继续探险。只有独自返航才有悬赏。','.pickrow']
       case 'time-bomb':{
         if(b.stage==='bury')return ['防爆服已生效。选个位置把炸弹藏回去。','.pickrow']
         if(options.some(x=>x.key==='pass'))return ['可以花 1 星章把风险留给下家。','.pickrow']
@@ -331,7 +358,7 @@ function coachStep(s,lesson){
     return [s.variant==='systems'?'看实修数值，再决定打出或弃牌抢修。':turnDraft.skill?'本次已选技能，提交前再点一次技能可取消。':'核对牌面和技能。弃牌只执行替代行动。','.dock']
   }
   if(!$('#picker .faces'))return ['已到最大叫法，点质疑开盅核对全桌。','.dock']
-  const count=s.flow?.wild?(choice.f===1?'只数 1 点。':'别漏算万能 1 点。'):'数的是全桌暗骰。'
+  const count=bid?.sealed?'本轮封斋，别算万能点。':s.flow?.wild?(choice.f===1?'只数 1 点。':'别漏算万能 1 点。'):'数的是全桌暗骰。'
   return [(bid?'加码要叫更大，不够就质疑。':'用加减调数量，点骰面选点数。')+count,'.faces']
 }
 let coachTarget

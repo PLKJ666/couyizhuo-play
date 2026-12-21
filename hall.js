@@ -55,7 +55,10 @@ function shopEntry(s){
   if(!x)return null
   const edition={...x,name:x.name||x.ref,old:x.old||s.tableTitle||s.title}
   if(x.version===s.version)return edition
-  if(s.twist&&s.version===x.version.replace('.0.0','.1.0')){
+  if(s.twist&&s.version===x.version.replace('.0.0',s.club?'.2.0':'.1.0')){
+    if(s.club==='seal')return {...edition,version:s.version,tag:'五骰 · 叫一封斋',change:'每人 5 颗骰，1 点起初万能。叫过 1 后本轮封斋，赢家下轮先叫。'}
+    if(s.club==='attrition')return {...edition,version:s.version,tag:'减骰 · 猜刚好',change:'首轮 3 颗骰，1 点不万能。每局可重摇一次，还能猜刚好或双倍开盅。'}
+    if(s.club==='mandate')return {...edition,version:s.version,change:'一起经营公司，红牌可被审计。撑过四季且完成秘密目标，才能比个人奖金。'}
     const change=s.game==='besties'?'两圈匿名票选，不能自投。按总分评出气氛王，允许并列。':x.change
     return {...edition,version:s.version,change}
   }

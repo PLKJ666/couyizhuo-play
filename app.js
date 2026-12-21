@@ -211,12 +211,12 @@ function drawRoom(){
     <div class="seatname"><span class="portrait c${p.seat}">${i+1}</span><b>${esc(p.name)}${p.seat===me?'（我）':''}</b></div>
     <small>${!p.online?'已掉线':p.bot?'陪玩':p.seat===host?'房主':'桌友'}</small>
     ${!p.online&&owner?button('drop'+p.seat,'移出','plain'):`<span class="coins">${p.champion?'擂主 · ':''}${p.coins}</span>`}
-    ${result?'<div class="shown">'+p.dice.map(f=>die(f,f===bid.f||f===spec.flow?.wild)).join('')+'</div>':''}
+    ${result?'<div class="shown">'+p.dice.map(f=>die(f,f===bid.f||!bid.sealed&&f===spec.flow?.wild)).join('')+'</div>':''}
     </div>`).join('')
   let message='', controls=''
   if(result){
     message=phase==='end'?who(result.loser)+(spec.schema===2?' '+esc(spec.flow.loserText):' 今晚买单！'):who(result.loser)+' 输了本轮，金币 −'+(result.lost??spec.loss)
-    controls=result.exact?'<p>'+who(result.caller)+' 猜刚好 '+bid.n+' 个 '+bid.f+'，实际 '+result.total+' 个 · '+(result.hit?'猜中':'没猜中')+'，'+who(result.loser)+' 扣 '+result.lost+' 枚</p>'+ (owner?button(phase==='end'?'reset':'next',phase==='end'?'返回大厅 · 再来一局':'下一轮','gold wide'):'<p>等待房主继续…</p>'):(spec.flow?.wild?'<div class="wildBanner">本轮计入 '+(bid.f===spec.flow.wild?'所有 '+bid.f+' 点':bid.f+' 点与万能 '+spec.flow.wild+' 点')+'</div>':'')+`<p>${who(result.caller)} 质疑了 ${who(bid.seat)} 的「${bid.n} 个 ${bid.f}」<br>全桌有 <strong>${result.total} 个${spec.flow?.wild?'匹配点数':' '+bid.f+' 点'}</strong>，质疑${(result.matched===false||result.matched===undefined&&result.total<bid.n)?'成功':'失败'}</p>`+
+    controls=result.exact?'<p>'+who(result.caller)+' 猜刚好 '+bid.n+' 个 '+bid.f+'，实际 '+result.total+' 个 · '+(result.hit?'猜中':'没猜中')+'，'+who(result.loser)+' 扣 '+result.lost+' 枚</p>'+ (owner?button(phase==='end'?'reset':'next',phase==='end'?'返回大厅 · 再来一局':'下一轮','gold wide'):'<p>等待房主继续…</p>'):(spec.flow?.wild?'<div class="wildBanner">本轮计入 '+(bid.sealed||bid.f===spec.flow.wild?'所有 '+bid.f+' 点':bid.f+' 点与万能 '+spec.flow.wild+' 点')+'</div>':'')+`<p>${who(result.caller)} 质疑了 ${who(bid.seat)} 的「${bid.n} 个 ${bid.f}」<br>全桌有 <strong>${result.total} 个${spec.flow?.wild?'匹配点数':' '+bid.f+' 点'}</strong>，质疑${(result.matched===false||result.matched===undefined&&result.total<bid.n)?'成功':'失败'}</p>`+
       (owner?(phase==='end'?button('reset','返回大厅 · 再来一局','gold wide'):button('next','下一轮','gold wide')):'<p>等待房主继续…</p>')
   }else{
     message=mine?'轮到你了':'等待 '+who(turn)+' 叫骰'
@@ -241,7 +241,7 @@ function openingBid(bid){
 }
 function picker(){
   const {bid,players}=state,{n,f}=choice
-  const min=bid?bid.n+Number(bid.f===6):1,max=players.length*(state.rules||currentRules).dicePerPlayer
+  const min=bid?bid.n+Number(bid.f===6):1,max=state.rules.club==='attrition'?players.reduce((n,p)=>n+p.coins,0):players.length*(state.rules||currentRules).dicePerPlayer
   const must=min>max
   $('#picker').innerHTML=(must?'<p>已叫到最大，请开盅</p>':
     '<div class="amount">'+button('less','−','purple',n<=min)+'<b>'+n+' 个</b>'+button('more','+','purple',n>=max)+dicePreview(f)+'</div>'+
@@ -259,7 +259,7 @@ document.addEventListener('click',e=>{
   if(act==='callDouble'){modal.close();return request('call',{double:true})}
   if(act==='precision'||act.startsWith('shake'))return diceAction(act)
   if(act.startsWith('reply-'))return request('reply',{answer:act.slice(6),share:turnDraft.counter})
-  if(['broadcast','slot','share','counter'].includes(act.split('-')[0]))return officeClick(act)
+  if(['broadcast','slot','share','counter','book','block','swapPermit'].includes(act.split('-')[0]))return officeClick(act)
   if(act.startsWith('tbl-'))return handleAdventure(act.slice(4))
   if(act==='audio'){sound=!sound;localStorage.sound=sound?'on':'off';audio()}
   tone([480])
@@ -357,16 +357,18 @@ let turnDraft={}
 function officeClick(act){
   if(locked||state.turn!==state.me||state.phase!=='play')return
   const [op,value]=act.split('-')
-  if(op==='broadcast')turnDraft.broadcast=!turnDraft.broadcast
+  if(op==='book')turnDraft.book=turnDraft.book===Number(value)?undefined:Number(value)
+  else if(op==='block'||op==='swapPermit')turnDraft[op]=!turnDraft[op]
+  else if(op==='broadcast')turnDraft.broadcast=!turnDraft.broadcast
   else if(['slot','share','counter'].includes(op))turnDraft[op]=Number(value)
   else if(op==='card'){
     turnDraft.id=Number(value)
-    delete turnDraft.target
-  }else if(op==='target')turnDraft.target=Number(value)
+    delete turnDraft.target;delete turnDraft.swapPermit
+  }else if(op==='target'){turnDraft.target=Number(value);delete turnDraft.swapPermit}
   else if(op==='skill')turnDraft.skill=turnDraft.skill===value?undefined:value
   else {
-    const {id,target,skill,slot,share=3,broadcast}=turnDraft
-    return request('playCard',{id,skill,slot,share,broadcast,...(act==='work'?{mode:'work'}:{target})})
+    const {id,target,skill,slot,share=3,broadcast,book,block,swapPermit}=turnDraft
+    return request('playCard',{id,skill,slot,share,broadcast,book,block,...(act==='work'?{mode:'work'}:{target,swap:swapPermit})})
   }
   deskRedraw(render,act)
 }
@@ -381,7 +383,7 @@ function renderOffice(switcher){
   const selected=yes=>yes?' chosen':''
   const badges=players.map(p=>`<div class="coworker ${turn===p.seat?'active':''}">
     <b>${seatChip(p.seat)}${esc(p.name)}${p.seat===me?' · 我':''}</b>
-    <span class="coins">${p.money}</span> <small>${p.count} 张${p.raised!=null?' · 注资 '+p.raised:''}${p.audit?' · 可审计':''}${p.shield?' · 盾 '+p.shield:''}</small>
+    <span class="coins">${p.money}</span> <small>${p.count} 张${p.permit?' · '+p.permit+' 求'+p.need:''}${p.booked!=null?' · 约'+moduleNames[p.booked]:''}${p.raised!=null?' · 注资 '+p.raised:''}${p.audit?' · 可审计':''}${p.shield?' · 盾 '+p.shield:''}</small>
     ${p.online?'':owner?button('drop'+p.seat,'移出','plain'):'掉线'}</div>`).join('')
   const objective=self.objective
   const hand=self.hand.map(x=>{
@@ -422,6 +424,7 @@ function renderOffice(switcher){
   }
   $('#table').innerHTML=`${deskTitle('第 '+round+' / '+s.rounds+' '+labels.round)}
     ${deskMoney(c,s,labels,self)}
+    ${s.club==='mandate'?'<div class="event">个人胜利须完成秘密目标 · 点眼睛查看进度</div>':''}
     ${c.event?'<div class="event">本轮事件 · '+esc(c.event)+'</div>':''}
     <div class="ticker">${esc(c.log.find(x=>x.includes('打出「'))||(s.variant==='systems'?'先选舱段，再选一张牌':s.intro)||'公司现金归零，全员出局。')}</div>
     ${result&&mission?missionDesk(c,self,false):''}
