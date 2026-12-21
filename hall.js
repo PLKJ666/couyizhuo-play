@@ -61,7 +61,7 @@ function entry(join,room='',random=false){
   const known=join&&readRoom(room)
   const hint=join?'输入房间号，或直接粘贴邀请链接。':'开桌后可邀请好友，也可以添加陪玩。'
   const preview=join?'':`<div class="gameTicket">${coverArt(s)}<div><b>${esc(s.title)}</b>${gameFacts(s)}</div></div>
-    <p class="how">${esc(s.intro)}</p>`
+    <p class="how">${esc(s.intro)}${lessonFor(s)?button('guide-entry','学玩法','learnLink'):''}</p>`
   show(join?(known?'朋友邀你入座':'加入房间'):'创建房间',`${preview}
     <form id="entry">
       ${join?`<label>房间号<input name="code" placeholder="6 位房间号或邀请链接" inputmode="numeric" autocomplete="off" enterkeyhint="next" required value="${known||''}"></label>`:''}

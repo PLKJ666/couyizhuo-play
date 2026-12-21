@@ -1,0 +1,68 @@
+/* A short field guide. Only the reading pane scrolls, even in landscape. */
+dialog[open]:has(.manual){
+  width:min(480px,94vw);height:min(650px,92dvh);padding:20px;
+  display:flex;flex-direction:column;overflow:hidden
+}
+dialog:has(.manual) #content,.manual{display:flex;flex-direction:column;flex:1;min-height:0}
+dialog:has(.manual) #modalTitle{font-size:23px;margin:0 0 12px;padding-right:32px;line-height:1.2}
+.manual{font-size:16px;line-height:1.55}
+.manual button,.learnLink{min-height:44px}
+.guideNav,.guideBar,.answers{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr));flex:none}
+.guideNav{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:10px;background:#160e21}
+.guideNav button,.hintToggle,.tryIt,.answers button{padding:4px;border-radius:7px;font-size:15px;color:#e3cde4}
+.guideNav button[aria-pressed=true]{background:#60335e;box-shadow:inset 0 -2px #a0648d;color:#ffe1aa}
+.guidePage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:14px 1px}
+.guideBar{padding:12px 0 4px;border-top:1px solid #583653;align-items:center}
+.guideBar .gold{font-size:17px;padding-inline:4px}
+.hintToggle{border:1px solid #72526e}
+.hintToggle[aria-pressed=true]{color:#9ef2d6;background:#213839;border-color:#3c7566}
+.guideArt{position:relative;isolation:isolate;background:#150f23;border:1px solid #77506c;border-radius:10px;overflow:hidden;min-height:94px;display:flex;align-items:center}
+.guideArt .cover{position:absolute;right:0;top:50%;width:70%;transform:translateY(-50%);mask-image:linear-gradient(90deg,transparent,#0003 25%,black 72%);z-index:-1;border:0}
+.guideArt strong{display:block;text-wrap:balance;max-width:68%;padding:13px;font-size:19px;color:#ffdf96;text-shadow:0 2px 4px #100b1f,0 0 8px #100b1f;line-height:1.4}
+.manual .quickSteps{list-style:none;counter-reset:guide;margin:15px 0;padding:0}
+.quickSteps li{display:flex;text-wrap:pretty;gap:10px;margin:11px 0}
+.quickSteps li:before{counter-increment:guide;content:counter(guide);color:#391e36;flex:0 0 24px;text-align:center;border-radius:6px;background:#ffcf81;height:24px;line-height:24px;font-weight:bold;box-shadow:0 2px #b06c4f}
+.manual .watch,.reason,.rulePart p{font-size:15px;margin:10px 0;color:#e7d1e0;line-height:1.6}
+.manual .watch{border-left:3px solid #ce88b9;padding:5px 10px;background:#452341}
+.tryIt{width:100%;color:#ffda94;background:#4b2e4d;border:1px solid #815678;display:flex;align-items:center;justify-content:center}
+.reference{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px;margin:0 0 14px}
+.manual small{font-size:14px;color:#cfb5d3}
+.manual .rulePart{margin:0 0 9px;background:#38203f;border-radius:8px;padding:0 12px}
+.rulePart summary{cursor:pointer;min-height:46px;padding:10px 0;font-weight:bold;color:#ffdb98}
+.rulePart p{margin:0;padding-bottom:14px}
+.drill{text-align:center}
+.example{display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #486667;background:#192837;box-shadow:inset 0 3px #11122280;border-radius:11px;color:#ffda90;min-height:84px;margin:12px 0 16px}
+.example>span:not(.die){display:grid;justify-items:center;gap:3px;min-width:54px;font-size:15px}
+.example .glyph,.example .shaft{width:32px;height:32px}
+.example .hit{background:#ffcd6c;box-shadow:0 3px #be6c40}
+.example .coinSplit{gap:5px}
+.drill h3{font-size:18px;margin:10px 0 15px;color:#ffdc9b}
+.answers button{padding:9px 4px;min-height:50px;border:1px solid #a66a94;background:#502f56;color:#fff0da}
+.answers button.right{color:#b9ffe1;opacity:1;border-color:#77e3b3;background:#214039;filter:none}
+.answers button.wrong{color:#ffd7cd;border-color:#ed876e;background:#67293a}
+.reason{text-align:left;margin:16px 0}
+.learnLink{color:#ffdc97;display:inline-flex;vertical-align:middle;text-decoration:underline;text-underline-offset:4px;padding:0 7px}
+#table .coach{display:flex;align-items:center;color:#ffe9c2;background:#ffdc8210;border:1px solid #ffd38345;border-radius:9px;margin:9px auto;text-align:left}
+#table .coach button{min-height:44px;min-width:44px;color:inherit;padding:5px;font-size:19px}
+#table .coach .coachText{flex:1;display:flex;align-items:center;gap:9px;padding:7px 0 7px 11px;text-align:left;font-size:15px;font-weight:400;line-height:1.45}
+.coachText svg{width:19px;height:19px;flex:none;color:#ffcf81}
+.coachText span{flex:1}
+.coachText b,#table .coach .practiceLink{color:#ffda89;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+#table .coach .practiceLink{padding-inline:12px}
+#table .guideFocus{outline:3px solid #ffcf6e;outline-offset:2px;animation:guideMark 2s forwards}
+@keyframes guideMark{60%{outline-color:#ffcf6e}100%{outline-color:transparent}}
+@media(max-width:610px){
+  dialog[open]:has(.manual){width:100%;padding:16px 14px max(12px,env(safe-area-inset-bottom));height:min(660px,94dvh);max-height:94dvh}
+  .guideArt strong{font-size:17px}
+  .guideArt{min-height:82px}
+  .manual{font-size:15px}
+  .guideBar{padding-top:9px}
+  #table .coach .coachText{font-size:14px;gap:6px;padding-left:8px}
+}
+@media(max-height:480px){
+  dialog[open]:has(.manual){padding-block:8px;height:98dvh;max-height:98dvh}
+  dialog:has(.manual) #modalTitle{font-size:18px;margin-bottom:16px}
+  .guideBar{padding:5px 0}
+  .guidePage{padding-block:8px}
+}
+@media(prefers-reduced-motion:reduce){#table .guideFocus{animation-timing-function:steps(1,end)}}

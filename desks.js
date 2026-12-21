@@ -82,6 +82,7 @@ function finishDesk(){
   for(const b of root.querySelectorAll('.paper,.station,.tile,.mineCell.legal,.questions .chip,.option[data-do^="tbl-select-"],.courtCard,.officeRow .chip,.partsRow .chip,.targets .chip[data-do^="tbl-select-"]')){
     b.setAttribute('aria-pressed',b.matches('.picked,.chosen,.marked'))
   }
+  updateCoach()
 }
 function deskRedraw(fn,act=''){
   const active=document.activeElement?.dataset.do

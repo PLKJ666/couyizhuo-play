@@ -43,6 +43,9 @@ function toast(s){
   timer=setTimeout(()=>el.hidden=true,2800)
 }
 const modal=$('dialog')
+modal.addEventListener('cancel',e=>{
+  if($('.manual')&&reading.origin==='entry'){e.preventDefault();guideAction('guide-back')}
+})
 function show(title,html){
   $('#content').innerHTML='<h2 id="modalTitle" tabindex="-1" autofocus>'+title+'</h2>'+html+'<div id="feedback" role="status" hidden></div>'
   modal.showModal()
@@ -80,7 +83,7 @@ async function switchMenu(){
     document.querySelectorAll('.swapTicket canvas').forEach(paintCity)
   }catch{toast('读取失败，请重试')}
 }
-const rules=(spec=state?.rules||currentRules)=>{
+const legacyRules=(spec=state?.rules||currentRules)=>{
  if(spec.schema===2)return show(esc(spec.title),'<ol>'+spec.help.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><p>规则 v'+spec.version+' · '+spec.minPlayers+'～'+spec.maxPlayers+' 人</p>'+button('close','知道了','gold wide'))
  if(spec.game==='plastic')return show('塑料友情',
    '<ol><li><strong>保住公司</strong>　共 '+spec.rounds+' 个季度。每人出一次牌，扣除开支（每人 '+spec.rentPerSeat+' 加固定费用 '+spec.overhead+'）。公司现金一旦归零，全员落败。</li>'+
@@ -253,14 +256,8 @@ document.addEventListener('click',e=>{
   tone([480])
   if(act==='audio')return
   if(act.startsWith('open-')){pick(catalog[act.slice(5)]);return entry(false)}
-  if(act.startsWith('info-')){
-    const selected=catalog[act.slice(5)]
-    rules(selected)
-    const go=$('#content .gold')
-    go.textContent='创建房间'
-    go.dataset.do='preview-'+selected.game
-    return
-  }
+  if(act.startsWith('guide-'))return guideAction(act)
+  if(act.startsWith('info-'))return openGuide(catalog[act.slice(5)],'hall')
   if(act.startsWith('preview-')){pick(catalog[act.slice(8)]);return entry(false)}
   if(act==='rematch'){
     if(!locked&&state.phase==='end'&&state.host===state.me){
@@ -281,7 +278,8 @@ document.addEventListener('click',e=>{
   if(act==='switchGame')return switchMenu()
   if(act.startsWith('swap-')){modal.close();return request('switchGame',{game:act.slice(5)})}
   if(act.startsWith('card-')||act.startsWith('target-')||act.startsWith('skill-')||act==='playCard'||act==='work')return officeClick(act)
-  if(act==='rules')return rules()
+  if(act==='rules')return openGuide(state?.rules||currentRules,'room')
+  if(act==='close'&&$('.manual')&&reading.origin==='entry')return guideAction('guide-back')
   if(act==='close'){if(!$('#entry[aria-busy]'))modal.close();return}
   if(act==='create'||act==='join')return entry(act==='join',code)
   if(act==='invite'||act==='seatInvite')return invite()
@@ -300,7 +298,8 @@ document.addEventListener('click',e=>{
     if(act.startsWith('face'))choice.f=Number(act.slice(4))
     else choice.n+=act==='more'?1:-1
     if(state.bid?.n===choice.n)choice.f=Math.max(choice.f,state.bid.f+1)
-    return deskRedraw(picker)
+    deskRedraw(picker)
+    return updateCoach()
   }
   modal.close()
   if(act.startsWith('remove')&&act!=='removeBot')return request('drop',{seat:Number(act.slice(6))})
