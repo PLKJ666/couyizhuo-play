@@ -293,7 +293,15 @@ document.addEventListener('click',e=>{
     return filterShelf()
   }
   if(act==='exit')return confirmAction('leave','离开房间？',state.phase==='end'?'将释放座位并返回大厅，离开后不能再读本房战绩。':state.phase==='lobby'?'离开后，这个座位将留给其他朋友。':'离开会释放座位，正在进行的对局将结束。')
-  if(act==='cancel')return confirmAction('reset','结束本局？','本局进度将清空，所有人回到房间大厅。')
+  if(act==='cancel'){
+    confirmAction('reset','结束本局？','本局进度将清空，所有人回到房间大厅。')
+    if(state.board?.step&&state.turn===null){
+      const control=$('#content [data-do="reset"]')
+      control.dataset.step=state.board.step
+      control.dataset.rev=state.rev
+    }
+    return
+  }
   if(act.startsWith('drop'))return confirmAction('remove'+act.slice(4),'移出掉线玩家？',state.phase==='lobby'?'将释放这位桌友的座位。':'正在进行的对局将结束。')
   if(act==='more'||act==='less'||act.startsWith('face')){
     if(act.startsWith('face'))choice.f=Number(act.slice(4))
@@ -304,6 +312,10 @@ document.addEventListener('click',e=>{
   }
   modal.close()
   if(act.startsWith('remove')&&act!=='removeBot')return request('drop',{seat:Number(act.slice(6))})
+  if(act==='reset'){
+    const {step,rev}=e.target.closest('[data-do]').dataset
+    if(step)return request(act,{step,rev:Number(rev)})
+  }
   request(act,act==='bid'?choice:{})
 })
 $('#speak').onsubmit=e=>{e.preventDefault();request('chat',{text:$('#speak input').value})}
