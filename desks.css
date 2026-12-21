@@ -421,3 +421,30 @@
 #room .hunt .chip[data-do="block"]{grid-area:auto;grid-column:1/-1}
 #room .mission .officeRow{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px}
 #room .agreement button[data-do="swapPermit"]{display:block;margin:7px auto}
+
+/* Table-specific settings and private actions */
+#room .socialSetting,.tradeItem,.privateBrief{padding:12px;margin:10px 0;border:1px solid #745378;border-radius:11px;background:#291a37;color:#ffeecf;overflow-wrap:anywhere}
+#room .socialSetting small,.tradeItem button{display:block;margin:5px auto}
+#room .socialSetting .officeRow,#room .tools,#content .officeRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+#room .socialSetting .chip,#room .tools .chip,#content .chip{min-height:44px;padding:7px 10px;font-size:15px;overflow-wrap:anywhere;max-width:100%}
+#room .chip.chosen,#content .chip.chosen{background:#634070;color:#ffdf92;outline:2px solid #ffc655;outline-offset:-2px}
+#room .chaseStrip{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px auto;padding:9px;border-radius:9px;background:#18192e;color:#bef9f4;font-size:15px}
+#room .chaseStrip b{color:#ffd98e;white-space:nowrap}
+#room #shipClock{justify-content:center;font-weight:700}
+#room #shipClock.urgent{background:#68263b;color:#fff3b0}
+#room .loopMap{width:100%;min-width:0;box-sizing:border-box;background:radial-gradient(ellipse at center,#253753aa,#091428dd),repeating-linear-gradient(45deg,#24405a 0 1px,#111c2d 1px 16px);border:1px solid #49748a;border-radius:18px;max-width:540px;aspect-ratio:1.38;position:relative;margin:10px auto;min-height:230px}
+.loopMap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#room .loopMap .stop{position:absolute;width:28%;max-width:116px;min-height:53px;height:auto;display:grid;gap:1px;transform:translate(-50%,-50%);border-radius:12px;border:2px solid #5bced4;background:#144353;color:#eefffb;padding:3px;font-size:17px}
+#room .loopMap .stop:disabled{opacity:1;background:#20253d;border-color:#4d516a;color:#beb9d6}
+#room .loopMap .stop.origin{background:#46324b;border-color:#d995bb;color:#ffd2e8}
+#room .loopMap .stop.chosen{color:#2b1534;background:#ffc657;border-color:#fff2c4}
+.loopMap small{font:13px/1.15 system-ui;color:inherit;min-height:14px}
+.loopMap .s0{left:50%;top:15%}.loopMap .s1{left:84%;top:43%}.loopMap .s2{left:73%;top:85%}.loopMap .s3{left:27%;top:85%}.loopMap .s4{left:16%;top:43%}
+.chaseClue{position:absolute;left:32%;width:36%;top:48%;transform:translateY(-50%);color:#ffdf9c;font-size:15px;text-align:center;line-height:1.5}
+#room .marketBtn{min-height:44px;width:100%;margin:6px 0}
+#tradeForm label{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:10px 0}
+#tradeForm select{min-height:46px;width:55%;padding:8px;color:#fff;background:#231730;border:1px solid #ae86b7;border-radius:8px;font:16px system-ui}
+#tradeForm .swapBox{justify-content:flex-start;min-height:44px}
+#tradeForm .swapBox input{margin:0;width:24px;height:24px;accent-color:#ffbc43}
+#tradeForm output{display:block;padding:12px;color:#ffdb8c;min-height:48px}
+#room .tools{font-size:14px;margin:8px auto}

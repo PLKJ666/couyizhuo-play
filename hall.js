@@ -55,7 +55,18 @@ function shopEntry(s){
   if(!x)return null
   const edition={...x,name:x.name||x.ref,old:x.old||s.tableTitle||s.title}
   if(x.version===s.version)return edition
-  if(s.twist&&s.version===x.version.replace('.0.0',s.club?'.2.0':'.1.0')){
+  if(s.twist&&s.version===x.version.replace('.0.0',s.social?'.3.0':s.club?'.2.0':'.1.0')){
+    const updates={
+      pursuit:'本桌由真人或陪玩扮演逃跑者。五地环线、车票与烟幕，五天内命中两次。没有原作城市地图。',
+      market:'六轮合同经营，另可私下互换现金、护盾与牌照。按身家排名，公共资金耗尽全桌破产。',
+      mole:'公司生存与员工目标并行。另有一名秘密叛徒，可暗中破坏。超过半数指对可揭穿他。',
+      last:'三骰起手，输家减骰，保留双倍开盅和猜刚好。最后一人有金币时获胜。',
+      fly:'五骰局，叫 1 封斋。改叫其他点且至少翻倍可主动破斋。',
+      survival:'先用生命和防爆服避险。最后一人幸存或牌库抽空结算。',
+      salvage:'五次航行，独返可带回遗物，金库加遗物折金决定胜负。',
+      timer:'按回合协作维修三个舱段，可开启每手 30 秒倒计时。'
+    }
+    if(updates[s.social])return {...edition,version:s.version,change:updates[s.social]}
     if(s.club==='seal')return {...edition,version:s.version,tag:'五骰 · 叫一封斋',change:'每人 5 颗骰，1 点起初万能。叫过 1 后本轮封斋，赢家下轮先叫。'}
     if(s.club==='attrition')return {...edition,version:s.version,tag:'减骰 · 猜刚好',change:'首轮 3 颗骰，1 点不万能。每局可重摇一次，还能猜刚好或双倍开盅。'}
     if(s.club==='mandate')return {...edition,version:s.version,change:'一起经营公司，红牌可被审计。撑过四季且完成秘密目标，才能比个人奖金。'}
@@ -362,6 +373,7 @@ function lounge(spec,owner){
       <div class="feltBand"><div role="status"><strong>${line}</strong><small>已入座 ${n} / ${spec.maxPlayers} 人</small></div></div>
       <div class="chairRow">${seats.slice(half).join('')}</div>
     </div>${controls}
+    ${socialSetting(spec,owner)}
     ${size&&bots?'<p class="botHelp">'+(owner?'点陪玩头像，调整难度、性格或移出':'陪玩由房主设置难度和性格')+'</p>':''}
     <div class="loungeActions">${vacancies?inviteButton:''}${start}
       ${!owner&&!vacancies?button('rules',icon('book')+'查看玩法','purple'):''}</div>

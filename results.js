@@ -10,6 +10,10 @@ const signed=n=>(n>0?'+':'')+n
 const recordedName=(m,i)=>esc(m.players.find(p=>p.seat===i)?.name||'桌友')
 const titleOf=m=>describe(m).title||legacyInfo[m.game]?.title||m.game
 function finalLine(m){
+  if(m.social==='last')return recordedName(m,m.winners[0])+' 守住最后一盅'
+  if(m.chase)return esc(m.reason)
+  if(m.intrigue?.won)return recordedName(m,m.intrigue.seat)+' · 叛徒独胜'
+  if(m.intrigue&&m.bankrupt)return '叛徒暴露，公司倒闭 · 无人获胜'
   if(m.layout==='dice')return recordedName(m,m.loser)+(m.wild?' 藏不住了':' 今晚买单')
   if(m.layout==='mine')return m.players.find(p=>p.seat===m.winners[0]).spy?'黑心矿工获胜':'勘探队获胜'
   if(m.bankrupt)return esc(m.labels?.loss||'公司倒闭，全桌失业')
@@ -20,6 +24,8 @@ function finalLine(m){
 }
 function personalLine(m){
   const me=state.me
+  if(m.social==='last')return m.winners.includes(me)?'我赢到了最后':'我的金币归零'
+  if(m.chase||m.intrigue)return (m.chase?m.chase.runner===me?'逃跑者':'追捕队':m.intrigue.seat===me?'叛徒':'员工')+' · '+(m.winners.includes(me)?'获胜':'未获胜')
   if(m.layout==='dice')return m.loser===me?'我的金币归零': '我还剩 '+m.players.find(p=>p.seat===me).coins+' 枚金币'
   if(m.bankrupt)return '全桌未达成目标'
   if(m.team)return '团队胜利 · 功勋仅作纪念'
@@ -35,7 +41,7 @@ function openingText(m,s){
   const who=i=>recordedName(m,i)
   const correct=s.exact?s.hit:!(s.matched??s.total>=s.n)
   const matching=s.rolls.flatMap(x=>x.dice).filter(f=>f===s.f).length
-  const count=s.sealed?'已封斋 · 实际 '+s.total+' 颗':m.wild&&m.wild!==s.f?'本点 '+matching+' ＋ 万能 '+(s.total-matching)+' ＝ '+s.total+' 颗':
+  const count=s.flew?'破斋 · 含万能点共 '+s.total+' 颗':s.sealed?'已封斋 · 实际 '+s.total+' 颗':m.wild&&m.wild!==s.f?'本点 '+matching+' ＋ 万能 '+(s.total-matching)+' ＝ '+s.total+' 颗':
     '实际 '+s.total+' 颗'+(m.wild?' · 只数本点':'')
   return `<b>${who(s.seat)} 叫 ${s.n} 个 ${s.f} 点</b><div>${count}</div>
     <div>${who(s.caller)} ${s.exact?'猜刚好':s.stake||'质疑'}${s.stake==='追赏成功'?'':correct?'成功':'失败'} · ${who(s.loser)} −${s.lost} 金</div>`
@@ -55,13 +61,18 @@ function mineMap(b){
 }
 function highlight(m){
   const {fund:c,scenes,layout}=m,last=scenes.at(-1)
+  if(m.chase)return '<b>逃跑者 · '+recordedName(m,m.chase.runner)+'</b><div>命中 '+m.chase.hits+' / 2 次 · '+scenes.map(x=>esc(m.chase.stops[x.dest])).join(' · ')+'</div>'
+  if(m.intrigue){
+    const t=m.intrigue
+    return '<b>叛徒 · '+recordedName(m,t.seat)+'</b><div>'+t.votes+' 票指认 · '+(t.exposed?'已暴露':'未暴露')+' · 红牌放行 '+t.fraud+' 张</div><small>公司'+(m.bankrupt?'倒闭':'存活')+' · 不公开个人指认</small>'
+  }
   if(layout==='dice')return openingText(m,last)
   if(layout==='mine'){
     const door=Object.keys(m.mine.revealed).find(i=>m.mine.revealed[i]==='金')
     return '黄金在 G'+(1+Math.floor(door/7))+' · '+(m.mine.connected.includes(door-1)&&(m.mine.cells[door-1]&2)?'金脉已接通':'矿灯熄灭，未接通')+mineMap(m.mine)
   }
   if(layout==='fuse')return '<b>'+esc(m.reason)+'</b><div>剩 '+m.deck.count+' 张牌 · 其中 '+m.deck.bombs+' 颗炸弹</div><small>存活者按星章与生命之和计分</small>'
-  if(layout==='voyage')return `<b>第 ${m.round} 航次 · ${esc(last?.summary||'返航')}</b><div class="lastRoute">${m.route.map(x=>'<span>'+esc(x)+(typeof x==='number'?' 金':'')+'</span>').join('')}</div><small>仅计算已入库金币</small>`
+  if(layout==='voyage')return `<b>第 ${m.round} 航次 · ${esc(last?.summary||'返航')}</b><div class="lastRoute">${m.route.map(x=>'<span>'+esc(x)+(typeof x==='number'?' 金':'')+'</span>').join('')}</div><small>${m.social==='salvage'?'金库加每件遗物 3 金':'仅计算已入库金币'}</small>`
   if(layout==='court'){
     const best=last?.cast.slice().sort((a,b)=>b.gain-a.gain)[0]
     return best?'末轮最高增益 · '+last.cast.filter(x=>x.gain===best.gain).map(x=>recordedName(m,x.seat)+' '+esc(m.roles[x.role])).join('、')+' '+signed(best.gain)+' 声望':'王冠归属已定'
@@ -83,7 +94,7 @@ function standings(m){
   return rows.map(row=>{
     const p=m.players.find(x=>x.seat===row.seat),i=p.seat,won=m.winners?.includes(i)
     let points='',note='',visual=''
-    if(layout==='dice'){
+    if(m.intrigue){points=won?'胜利':'落败';note=(i===m.intrigue.seat?'叛徒':'员工')+' · '+row.total+' 奖金'+(i!==m.intrigue.seat?(row.objective.met?' · 目标达成':' · 目标未达成'):'')}else if(m.chase){points=won?'胜利':'落败';note=i===m.chase.runner?'逃跑者':'追捕队'}else if(layout==='dice'){
       points=p.coins+' 金'
       const last=scenes.at(-1)
       visual='<div class="rolled">'+last.rolls.find(x=>x.seat===i).dice.map(f=>die(f,f===last.f||!last.sealed&&f===m.wild)).join('')+'</div>'
@@ -96,12 +107,12 @@ function standings(m){
       if(p.permit)note+=' · '+p.permit+(row.license?' +4':' 未获牌照奖')
       if(row.eligible===false)note+=' · 未入围'
       if(layout==='fuse')note='★ '+p.stars+' 星章 · ♥ '+p.life+' 生命'
-      if(layout==='voyage')note=scenes.map((x,k)=>'第'+x.round+'航 '+signed(bank(x,i)-bank(scenes[k-1],i))).join(' · ')
+      if(layout==='voyage')note=(p.relics?'遗物 +'+(3*p.relics)+' · ':'')+scenes.map((x,k)=>'第'+x.round+'航 '+signed(bank(x,i)-bank(scenes[k-1],i))).join(' · ')
       if(layout==='court')note=scenes.map(x=>esc(m.roles[x.cast.find(y=>y.seat===i).role])).join(' · ')
       if(layout==='spotlight'&&m.twist==='spotlight')note=p.votes+' 票 · 冷门加分 '+(row.total-p.votes)
       if(layout==='spotlight')visual='<progress max="'+max+'" value="'+row.total+'"></progress>'
     }
-    const rank=ranking&&row.eligible!==false&&!m.bankrupt&&!m.team&&m.winners?.length&&row.total>=0?rows.findIndex(x=>x.total===row.total)+1:''
+    const rank=ranking&&!m.intrigue&&row.eligible!==false&&!m.bankrupt&&!m.team&&m.winners?.length&&row.total>=0?rows.findIndex(x=>x.total===row.total)+1:''
     return `<div class="standing ${i===state.me?'isMe':''} ${won?'won':''}">
       ${face(p)}<div><b>${rank?'<em>'+rank+'</em>':''}${esc(p.name)}${i===state.me?' · 我':''}</b>${visual}${note?'<small>'+note+'</small>':''}</div>
       <strong>${points}</strong></div>`
@@ -111,6 +122,7 @@ function bank(scene,seat){return scene?.bank.find(([n])=>n===seat)?.[1]||0}
 function sceneList(m){
   const name=i=>recordedName(m,i)
   const parts=m.scenes.map((s,index)=>{
+    if(m.chase)return '<details><summary>第 '+s.day+' 天 · '+m.chase.stops[s.from]+' 到 '+m.chase.stops[s.dest]+' · '+(s.hit?'命中':s.picked==null?'平票':'扑空')+'</summary><p>'+(s.hidden?'烟幕 · ':'')+(s.ticket?'快车':'步行')+' · '+s.tally.map((n,i)=>m.chase.stops[i]+n+'票').join('　')+'</p></details>'
     if(m.layout==='dice')return '<details><summary>第 '+s.round+' 轮 · '+name(s.loser)+' −'+s.lost+' 金</summary>'+openingText(m,s)+rollSheet(m,s)+'</details>'
     if(m.layout==='spotlight')return '<details><summary>'+(s.rare?'冷门 · ':'')+esc(s.question)+'</summary>'+s.tally.map(x=>'<div>'+name(x.seat)+' · '+x.votes+' 票'+(s.rare&&x.votes===1?' · 冷门 +1':'')+'</div>').join('')+(s.tally[0].votes?'<p>加映 · '+esc(s.encore)+'</p>':'全桌弃权')+'</details>'
     if(m.layout==='court')return '<details><summary>第 '+s.round+' 轮朝会</summary>'+s.cast.map(x=>'<div>'+name(x.seat)+' · '+esc(m.roles[x.role])+(x.target===null?'':' 对 '+name(x.target))+' '+signed(x.gain)+'　'+x.notes.map(esc).join(' ')+'</div>').join('')+'</details>'
@@ -129,7 +141,7 @@ function resultTabs(m){
   if(m.ranking?.some(x=>x.objective))panes.push(['目标',m.ranking.map(x=>{
     const o=x.objective
     return '<div><b>'+recordedName(m,x.seat)+' · '+esc(o.name)+'</b><br>'+esc(o.text)+'<br><strong>'+
-      (o.need?o.amount+' / '+o.need+' · ':'')+(o.met?'已达成':'未完成')+(m.bankrupt?' · 无奖励':x.bonus?' · +'+x.bonus:'')+'</strong></div>'
+      (o.need?o.amount+' / '+o.need+' · ':'')+(m.intrigue?.seat===x.seat?(m.intrigue.won?'叛徒胜利':'叛徒失败'):o.met?'已达成':'未完成')+(m.bankrupt?' · 无奖励':x.bonus?' · +'+x.bonus:'')+'</strong></div>'
   }).join('')])
   if(m.log.length)panes.push(['记录',m.log.map(x=>'<div>'+esc(x)+'</div>').join('')])
   return '<div class="scoreTabs">'+panes.map(([title],i)=>'<button data-do="pane-'+i+'" aria-pressed="'+!i+'">'+title+'</button>').join('')+'</div>'+
@@ -171,7 +183,7 @@ function paintFinish(){
 function showOpening(){
   const {opening:s,players,host,me,rules,bid}=state
   const m={players,wild:rules.flow?.wild}
-  const seat=rules.nextStarter==='winner'?state.result.winner:s.loser
+  const seat=state.result.next??(rules.nextStarter==='winner'?state.result.winner:s.loser)
   $('#table').innerHTML=deskTitle('第 '+s.round+' 轮 · 开盅')+
     '<section class="finishBoard"><div class="highlight">'+openingText(m,s)+'</div>'+
     players.map(p=>'<div class="standing '+(p.seat===me?'isMe':'')+'">'+face(p)+'<div><b>'+esc(p.name)+(p.seat===me?' · 我':'')+'</b><div class="rolled">'+p.dice.map(f=>die(f,f===bid.f||!bid.sealed&&f===m.wild)).join('')+'</div></div><strong>'+p.coins+' 金</strong></div>').join('')+
