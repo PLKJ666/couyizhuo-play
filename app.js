@@ -105,6 +105,7 @@ function connection(ok) {
   $('#status').classList.toggle('online',ok)
 }
 function clearSeat(){
+  window.banter?.reset()
   window.talk?.stop(false)
   archive=[]
   delete sessionStorage['seat'+code]
@@ -163,13 +164,8 @@ async function request(type,args={}) {
       }
     }
     if(d.phase==='end'&&JSON.stringify(before?.nextVotes)!==JSON.stringify(d.nextVotes))refreshChoice()
-    if(JSON.stringify(before?.chat)!==JSON.stringify(d.chat)){
-      const el=$('#messages')
-      el.innerHTML=d.chat.map(c=>'<div><strong>'+esc(c.name)+'</strong>　'+esc(c.text)+'</div>').join('')||'<p>还没有消息，打个招呼吧</p>'
-      el.scrollTop=el.scrollHeight
-      if(before?.code===d.code&&d.chat.at(-1)?.name!==d.players.find(p=>p.seat===d.me)?.name&&!$('#chat').contains(document.activeElement))$('#room').classList.add('unread')
-    }
-    if(type==='chat') $('#speak input').value=''
+    window.banter?.sync(before,d)
+    return true
   } catch(err) {
     if(id===serial){
       connection(false)
@@ -318,7 +314,6 @@ document.addEventListener('click',e=>{
   }
   request(act,act==='bid'?choice:{})
 })
-$('#speak').onsubmit=e=>{e.preventDefault();request('chat',{text:$('#speak input').value})}
 let pollTimer
 function schedulePoll(){
   clearTimeout(pollTimer)

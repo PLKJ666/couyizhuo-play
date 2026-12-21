@@ -8,22 +8,23 @@
 <meta name="theme-color" content="#1a1026">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>凑一桌 · 游戏大厅</title>
-<link rel="icon" href="die.svg?v=4.5.1">
-<link rel="preload" href="pixel.woff2?v=4.5.1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=4.5.1">
-<link rel="stylesheet" href="desks.css?v=4.5.1">
-<link rel="stylesheet" href="hall.css?v=4.5.1">
-<link rel="stylesheet" href="results.css?v=4.5.1">
-<link rel="stylesheet" href="guide.css?v=4.5.1">
-<script src="guide.js?v=4.5.1" defer></script>
-<script src="results.js?v=4.5.1" defer></script>
-<script src="qrcode.js?v=4.5.1" defer></script><script src="hall.js?v=4.5.1" defer></script>
-<script src="desks.js?v=4.5.1" defer></script><script src="tables.js?v=4.5.1" defer></script><script src="app.js?v=4.5.1" defer></script><script src="voice.js?v=4.5.1" defer></script>
+<link rel="icon" href="die.svg?v=4.6.0">
+<link rel="preload" href="pixel.woff2?v=4.6.0" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=4.6.0">
+<link rel="stylesheet" href="desks.css?v=4.6.0">
+<link rel="stylesheet" href="hall.css?v=4.6.0">
+<link rel="stylesheet" href="results.css?v=4.6.0">
+<link rel="stylesheet" href="guide.css?v=4.6.0">
+<link rel="stylesheet" href="banter.css?v=4.6.0">
+<script src="guide.js?v=4.6.0" defer></script>
+<script src="results.js?v=4.6.0" defer></script>
+<script src="qrcode.js?v=4.6.0" defer></script><script src="hall.js?v=4.6.0" defer></script>
+<script src="desks.js?v=4.6.0" defer></script><script src="tables.js?v=4.6.0" defer></script><script src="app.js?v=4.6.0" defer></script><script src="voice.js?v=4.6.0" defer></script><script src="banter.js?v=4.6.0" defer></script>
 </head>
 <body>
 <div class="scene" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header>
- <div class="logo"><img src="die.svg?v=4.5.1" alt="">凑一桌</div>
+ <div class="logo"><img src="die.svg?v=4.6.0" alt="">凑一桌</div>
  <nav><button id="audio" data-do="audio" aria-label="关闭音效"></button><button class="roomRules" data-do="rules"><span data-icon="book"></span>游戏规则</button><button class="gold joinNow" data-do="join"><i data-icon="enter"></i>加入房间</button></nav>
 </header>
 <main>
@@ -50,15 +51,35 @@
 </section>
 <section id="room" hidden>
  <div id="bar"></div>
- <div id="voice"></div><div id="table"></div>
+ <div id="voice"></div><button id="botCaption" hidden></button><div id="table"></div>
  <div id="chat">
   <div class="chatTop">桌边聊天<button id="pastGames" data-do="chatHistory" class="plain" hidden>战绩</button><button data-do="backDesk" class="plain">回到桌面</button></div>
+  <div id="botTools" hidden>
+   <button id="botTo" aria-label="切换点名的陪玩">@陪玩</button>
+   <button id="hearBot">听陪玩</button>
+   <button id="hideBot">收起陪玩</button>
+  </div>
   <div id="messages" aria-live="polite"></div>
-  <form id="speak"><input aria-label="聊天消息" placeholder="和桌友聊两句…" maxlength="80" autocomplete="off"><button aria-label="发送消息"><span data-icon="send"></span></button></form>
+  <div id="chatVoice" hidden>
+   <div id="quickTalk"></div>
+   <div id="lineHint"></div>
+   <div id="speechConsent" hidden>
+    <strong>说一句给同桌</strong>
+    <p>只听本次发言。浏览器可能将音频发到其语音服务识别。本桌收到的是文字，所有桌友可见。真人连麦时，其他人仍能听见你的声音。</p>
+    <label><input type="checkbox" id="directSpeech"> 本房间内，说完直接发送</label>
+    <div><button id="noSpeech">取消</button><button id="startSpeech">开始听写</button></div>
+   </div>
+   <button id="reviewFirst" hidden>说完直接发送中 · 改为先确认</button>
+   <p id="speechNote" role="status"></p>
+  </div>
+  <div class="compose">
+   <button id="sayLine" hidden>说一句</button>
+   <form id="speak"><input aria-label="聊天消息" placeholder="和桌友聊两句…" maxlength="80" autocomplete="off"><button aria-label="发送消息"><span data-icon="send"></span></button></form>
+  </div>
  </div>
 </section>
 </main>
-<footer><span id="status" role="status">连接中…</span><span id="version">v4.5.1</span></footer>
+<footer><span id="status" role="status">连接中…</span><span id="version">v4.6.0</span></footer>
 <dialog aria-labelledby="modalTitle"><div id="content"></div><button class="close" data-do="close" aria-label="关闭"><i data-icon="close"></i></button></dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

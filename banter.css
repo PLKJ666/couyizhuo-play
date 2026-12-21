@@ -1,0 +1,47 @@
+/* Keep microphone actions separate from sending and the peer call. */
+#botCaption{display:none}
+#room #chat{min-width:0}
+#botTools,.compose,#quickTalk,#speechConsent>div{display:flex;align-items:center;gap:6px}
+#room #chat button,#botCaption{min-height:44px;font-size:14px}
+#botTools{margin-top:6px;padding-bottom:8px;border-bottom:1px solid var(--trim)}
+#room #botTools button,#room #quickTalk button,#room #sayLine,#room #speechConsent button{
+  border-radius:9px;padding:5px 7px;font-weight:600;border:1px solid var(--trim);background:var(--raised)
+}
+#room #botTools button{flex:1;min-width:0}
+#room #botTools #botTo{color:#ffe09b;flex:1.12}
+#room #botTools [aria-pressed=true],#room #speechConsent #startSpeech{background:#254440;color:#aef2d6;border-color:#67c49f}
+#room #messages{scrollbar-width:thin;overscroll-behavior:contain;line-height:1.55}
+#room #messages .botLine{margin:6px 0;padding:9px 12px;background:#ffdf9310;border-radius:3px 11px 11px;border-left:2px solid #e8ac60;color:#fff0d7}
+.botLine b{color:#ffda91}
+.botLine small{color:var(--soft);margin-left:8px;font-size:13px}
+.botLine span{display:block;font-size:16px;margin-top:2px}
+.personLine{margin:9px 3px;font-size:15px}
+#quickTalk{margin-top:8px;flex-wrap:wrap}
+#room #quickTalk button{flex:1 1 auto;color:#ffdf9f;font-size:14px;padding-inline:5px;background:#f9d8940a}
+#speechNote,#lineHint{color:var(--soft);font-size:14px;line-height:1.5;margin:6px 0}
+#speechNote{color:#ffdf9f}
+#speechNote:empty{display:none}
+#room #reviewFirst{color:#ffda91;text-decoration:underline;width:100%}
+#speechConsent{background:#311e38;border:1px solid #926881;border-radius:10px;padding:12px;line-height:1.6;font-size:15px}
+#speechConsent p{margin:6px 0}
+#speechConsent label{display:flex;align-items:center;min-height:44px;gap:9px;font-size:14px}
+#speechConsent input{width:20px;height:20px;margin:0;accent-color:#ffcf81}
+#speechConsent button{flex:1}
+#room #sayLine.recording{background:#75373b;color:#fff1de}
+#room #sayLine{color:var(--light);min-width:65px}
+#room #speak{flex:1;min-width:0;margin:0}
+#room #speak input{width:100%;min-width:0;padding:8px 43px 8px 10px;min-height:46px}
+#room #speak button{width:44px}
+#room .compose{margin-top:8px}
+@media(min-width:980px){
+  #room #chat:has(#botTools:not([hidden])){max-height:calc(100dvh - 16px);overflow:auto;scrollbar-width:thin}
+  #room #chat:has(#botTools:not([hidden])) #messages{max-height:clamp(120px,32vh,330px)}
+}
+@media(max-width:979px){
+  #room #botCaption{display:flex;align-items:center;gap:8px;width:100%;padding:6px 13px;background:#ffdd8c0b;color:#ffe7be;font-weight:400;text-align:left}
+  #botCaption b{flex:none;color:var(--light)}
+  #botCaption span{flex:1;overflow-wrap:anywhere;line-height:1.45}
+  #botCaption svg{width:18px;height:18px;flex:none}
+  #room #chat{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+}
+#room [hidden]{display:none!important}
