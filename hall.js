@@ -155,7 +155,7 @@ async function sendInvite(){
 }
 // Original seat sprites. A player's colour follows their seat into the game.
 function face(p){
-  const kind=p.bot?(p.name==='猫店长'?0:1):[2,3,1,0,4,5][p.seat]
+  const kind=p.bot?Math.max(0,['猫店长','兔助理','熊船长','狐侦探','鹿同学'].indexOf(p.name)):[2,3,1,0,4,5][p.seat]
   const ears=[
     'M2 9V2h3v2h2v2h6V4h2V2h3v7',
     'M5 10V1h3v9m4 0V1h3v9',
@@ -164,7 +164,7 @@ function face(p){
     'M2 10V5h2V3h4v7m4 0V3h4v2h2v5',
     'M2 10V5h5v2h6V5h5v5'
   ][kind]
-  const color=p.bot?(kind?'#ffe0ee':'#ffb15d'):['#ffc96b','#62ddbf','#ffadbf','#bd9aff','#82cdff','#ffe67a'][p.seat]
+  const color=p.bot?['#ffb15d','#ffe0ee','#d89570','#ff8757','#ffda88'][kind]:['#ffc96b','#62ddbf','#ffadbf','#bd9aff','#82cdff','#ffe67a'][p.seat]
   return `<svg class="seatFace" viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">
     <path fill="${color}" d="${ears}M4 6h12v2h2v2h1v6h-2v2h-3v1H6v-1H3v-2H1v-6h1V8h2z"/>
     <path fill="#fff2cf" d="M7 13h6v1h2v3h-2v1H7v-1H5v-3h2z"/>
@@ -172,8 +172,64 @@ function face(p){
     <path fill="#281729" d="M5 10h2v3H5zm8 0h2v3h-2zm-4 3h2v2H9zm-2 2h2v1H7zm4 0h2v1h-2z"/>
   </svg>`
 }
+const botLevels={easy:'轻松',normal:'标准',hard:'高手'}
+const botStyles={steady:'稳健',bold:'大胆',kind:'友善'}
+const botNotes={
+  dice:['更看重叫骰把握','更爱跳叫和猜刚好','倾向小幅加码'],
+  'wild-ones':['叫 1 时格外谨慎','敢用万能点跳叫','更常留出加码空间'],
+  plastic:['先留出季末开支','愿意用红牌冲奖金','更愿意为公司补钱'],
+  'money-trail':['看重资金安全','还价时更敢要价','愿意多分给搭档'],
+  'boss-run':['按线索进度出牌','线索足时敢抢薪资','优先帮全队追上老板'],
+  starship:['看缺口分配维修量','敢超载抢修','更愿意动员全员'],
+  besties:['偏爱生活细节题','爱出冒险题','偏爱暖心题，照顾低票桌友'],
+  crown:['偏爱禁卫保护','更常争摄政王或派刺客','偏爱使节联姻'],
+  pirates:['趁早返航保住金币','愿意多冒一次险','兼顾悬赏和沉船风险'],
+  miners:['更愿意先探门','更早尝试拆路','兼顾探路与铺路'],
+  'time-bomb':['更早扫描牌顶','藏炸弹时偏爱牌顶','倾向把炸弹藏在后面']
+}
+let botDraft
+function editBot(p){
+  if(!p||!p.bot||state.me!==state.host||state.phase!=='lobby')return
+  botDraft={seat:p.seat,...p.companion}
+  const choices=(items,key)=>'<div class="botChoices">'+Object.entries(items).map(([k,v])=>button('bot-'+key+'-'+k,v)).join('')+'</div>'
+  show('陪玩设置',`<div class="botSettings">
+    <div class="botName">${face(p)}<strong>${esc(p.name)}</strong><small>${esc(state.rules.title)}</small></div>
+    <h3>难度</h3>${choices(botLevels,'level')}<p id="thinkNote"></p>
+    <h3>性格</h3>${choices(botStyles,'style')}<p id="styleNote"></p>
+    <div class="botFoot">${button('bot-out','移出本桌','plain')}${button('bot-save','保存设置','gold')}</div>
+    <small>设置跟随座位，续局和换游戏时保留。</small>
+  </div>`)
+  refreshBot()
+}
+function refreshBot(){
+  const {level,style}=botDraft
+  for(const b of document.querySelectorAll('.botChoices button')){
+    const [,field,value]=b.dataset.do.split('-')
+    b.setAttribute('aria-pressed',String(botDraft[field]===value))
+  }
+  $('#thinkNote').textContent={
+    easy:'选择更多变，适合刚学会规则的朋友。',
+    normal:'会看局势，也偶尔冒险。',
+    hard:'更重视概率、资源和已公开的线索。'
+  }[level]
+  $('#styleNote').textContent='这局'+botNotes[state.rules.game][Object.keys(botStyles).indexOf(style)]+'。'
+}
+function botAction(act){
+  const [,field,value]=act.split('-')
+  if(field==='seat')return editBot(state.players.find(x=>x.seat===Number(value)))
+  if(!botDraft||!modal.open||!$('.botSettings'))return
+  if(field==='level'||field==='style'){
+    botDraft[field]=value
+    return refreshBot()
+  }
+  if(locked)return
+  modal.close()
+  if(field==='out')return request('removeBot',{seat:botDraft.seat})
+  if(field==='save')return request('configureBot',botDraft)
+}
 function lounge(spec,owner){
   const {players,me,host}=state,n=players.length,bots=players.filter(p=>p.bot).length
+  const size=state.suggestedSize
   const vacancies=spec.maxPlayers-n,missing=spec.minPlayers-n,offline=players.some(p=>!p.online)
   const ready=missing<=0&&!offline
   const line=offline?'等待掉线桌友重连':missing>0?'还差 '+missing+' 人开局':owner?'可以开局了':'等待房主开局'
@@ -181,6 +237,13 @@ function lounge(spec,owner){
   const seats=Array.from({length:spec.maxPlayers},(_,i)=>{
     const p=players.find(x=>x.seat===i)
     if(!p)return `<button class="vacant" data-do="seatInvite" aria-label="邀请好友入座">${icon('plus')}邀请</button>`
+    if(p.bot&&size&&p.companion){
+      const tag=owner?'button':'div'
+      const summary=botLevels[p.companion.level]+' · '+botStyles[p.companion.style]
+      const label='陪玩 '+esc(p.name)+' '+summary
+      return '<'+tag+' class="seat botSeat" aria-label="'+label+'" '+(owner?'data-do="bot-seat-'+p.seat+'"':'')+'>'+face(p)+
+        '<div><b>'+esc(p.name)+'</b><small>'+summary+'</small></div></'+tag+'>'
+    }
     const role=p.bot?'陪玩':p.seat===host?'房主':'桌友'
     return `<div class="seat ${p.seat===me?'self':''} ${p.online?'':'away'}">
       ${face(p)}<div><b>${esc(p.name)}</b><small>${p.seat===me?'我 · ':''}${p.online?role:'已掉线'}</small></div>
@@ -189,8 +252,9 @@ function lounge(spec,owner){
   const half=Math.ceil(seats.length/2)
   const controls=owner?`<div class="hostTools">
     ${button('switchGame',icon('cards')+'换个游戏','plain')}
-    ${bots<2&&vacancies?button('addBot',icon('plus')+(bots?'再加陪玩':'加陪玩'),'plain'):''}
-    ${bots?button('removeBot','移除陪玩','plain'):''}
+    ${(size||bots<2)&&vacancies?button('addBot',icon('plus')+(bots?'再加陪玩':'加陪玩'),'plain'):''}
+    ${size>n?button('fillBots','凑到 '+size+' 人','fillTable'):''}
+    ${!size&&bots?button('removeBot','移除陪玩','plain'):''}
   </div>`:''
   const inviteButton=button('seatInvite',icon('link')+'邀请好友',ready&&owner?'purple':'gold')
   const start=owner&&ready?button('start','开始游戏','gold'):''
@@ -200,6 +264,7 @@ function lounge(spec,owner){
       <div class="feltBand"><div role="status"><strong>${line}</strong><small>已入座 ${n} / ${spec.maxPlayers} 人</small></div></div>
       <div class="chairRow">${seats.slice(half).join('')}</div>
     </div>${controls}
+    ${size&&bots?'<p class="botHelp">'+(owner?'点陪玩头像，调整难度、性格或移出':'陪玩由房主设置难度和性格')+'</p>':''}
     <div class="loungeActions">${vacancies?inviteButton:''}${start}
       ${!owner&&!vacancies?button('rules',icon('book')+'查看玩法','purple'):''}</div>
     ${state.recordCount?button('history','本房战绩 · '+state.recordCount,'plain pastLink'):''}

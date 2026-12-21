@@ -256,6 +256,7 @@ document.addEventListener('click',e=>{
   tone([480])
   if(act==='audio')return
   if(act.startsWith('open-')){pick(catalog[act.slice(5)]);return entry(false)}
+  if(act.startsWith('bot-'))return botAction(act)
   if(act.startsWith('guide-'))return guideAction(act)
   if(act.startsWith('info-'))return openGuide(catalog[act.slice(5)],'hall')
   if(act.startsWith('preview-')){pick(catalog[act.slice(8)]);return entry(false)}

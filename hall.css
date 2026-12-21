@@ -11,7 +11,7 @@ body:not(.inside) main{width:100%}
 body:not(.inside) #home{width:100%;margin:0 auto 34px;animation:none}
 #home .hallHead{position:relative;isolation:isolate;margin:0;overflow:hidden;background:#281530;border-bottom:1px solid #714051}
 .hallHead:before,.hallHead:after{position:absolute;content:"";inset:0;z-index:-1}
-.hallHead:before{background:url(night.png?v=4.4.0) center 38%/cover no-repeat;image-rendering:pixelated}
+.hallHead:before{background:url(night.png?v=4.5.0) center 38%/cover no-repeat;image-rendering:pixelated}
 .hallHead:after{background:linear-gradient(90deg,#190f23f2,#190f23c9 24%,transparent 68%),linear-gradient(0deg,#190f238c,transparent 30%)}
 .counter,#browse{width:min(1160px,92%);margin:auto}
 .counter{padding:clamp(30px,3vw,48px) 0}
@@ -195,4 +195,35 @@ dialog:has(#entry),dialog:has(.pass){width:min(440px,94vw);padding:22px 22px 24p
 }
 @media(prefers-reduced-motion:reduce){
   #home *,dialog[open],#room{animation:none;transition:none}
+}
+
+/* Companion seats and per-game settings */
+#room .lounge .botSeat{position:relative;background:linear-gradient(145deg,#44263d,#281d34);border:1px solid #926278;color:#ffe9d3;gap:5px}
+#room .lounge .botSeat small{color:#ffda96;font-size:14px;font-weight:400}
+#room .lounge button.botSeat:after{content:'✎';position:absolute;top:2px;right:5px;color:#ffcf89;font-size:16px}
+#room .lounge .botSeat b{font-size:15px}
+#table .hostTools{flex-wrap:wrap;gap:3px 9px}
+#table .hostTools button{min-height:44px;font-size:14px}
+#table .hostTools .fillTable{color:#ffe0a4;background:#ffca7812;border:1px solid #bc8953;border-radius:8px;padding:5px 10px}
+#table .botHelp{margin:0 auto 8px;color:var(--soft);font-size:14px;text-align:center}
+.botSettings{text-align:left;font-size:16px}
+.botName,.botChoices,.botFoot{display:flex;align-items:center;gap:8px}
+.botName{margin:14px 0;padding:12px;background:linear-gradient(110deg,#533249,#34213f);border-radius:10px}
+.botName strong{font-size:20px;color:#ffda89}
+.botName small{margin-left:auto}
+.botSettings h3{margin:14px 0 8px;font-size:17px}
+.botSettings small,.botSettings p{font-size:14px;line-height:1.5;color:#decade}
+.botSettings p{margin:8px 0;min-height:23px}
+.botChoices button,.botFoot button{min-width:0;min-height:46px;flex:1;font-size:16px;padding-inline:3px}
+.botChoices button{border:1px solid #815876;border-radius:8px;background:#3a2344}
+.botChoices button[aria-pressed=true]{border-color:#ffd485;color:#ffdf9d;background:#663d48;box-shadow:inset 0 -3px #e5a461}
+.botFoot{margin:22px 0 14px}
+.botFoot .gold{flex:1.6}
+.botFoot .plain{color:#ffaead}
+@media(max-width:420px){
+  #table .hostTools{gap:5px}
+  #table .hostTools button{padding-inline:4px}
+  #table .hostTools .fillTable{padding-inline:6px}
+  #table .hostTools button svg{display:none}
+  #room .lounge .botSeat small{letter-spacing:-.4px}
 }
