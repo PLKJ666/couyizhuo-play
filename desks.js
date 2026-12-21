@@ -33,7 +33,7 @@ function deskTitle(line){
   const s=describe(state.rules)
   return '<div class="mast"><div aria-hidden="true" class="cover '+s.cover+' art-'+s.game+'">'+
     (s.cover==='chase'&&s.game!=='starship'?'<canvas width="192" height="104"></canvas>':'')+
-    '</div><div class="title">'+esc(s.title)+'<small>'+esc(line)+(state.phase==='lobby'?'':'　·　v'+esc(s.version))+'</small></div></div>'
+    '</div><div class="title"><span class="tableName">'+esc(s.title)+'</span>'+shelfLabel(s)+'<small>'+esc(line)+(state.phase==='lobby'?'':'　·　v'+esc(s.version))+'</small></div></div>'
 }
 function roomFrame(s,lobby){
   const room=$('#room')

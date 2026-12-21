@@ -60,11 +60,11 @@ const legacyInfo={
 function describe(s){
   const info=s.schema===2?s:{...legacyInfo[s.game],...s}
   const x=shopEntry(s)
-  return x?.name?{...info,title:x.name,genre:x.tag}:info
+  return x?{...info,title:x.name,tableTitle:x.old,genre:x.tag||info.genre}:info
 }
 function pick(spec){
   currentRules=describe(spec)
-  document.title='凑一桌 · '+currentRules.title
+  document.title=tabTitle(currentRules)
   document.body.classList.toggle('office',currentRules.cover==='office')
 }
 async function switchMenu(){

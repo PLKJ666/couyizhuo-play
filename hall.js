@@ -52,24 +52,36 @@ const shopNames={
 }
 function shopEntry(s){
   const x=shopNames[s.game]
-  if(x?.version===s.version)return x
-  if(x&&s.twist&&s.version===x.version.replace('.0.0','.1.0')){
+  if(!x)return null
+  const edition={...x,name:x.name||x.ref,old:x.old||s.tableTitle||s.title}
+  if(x.version===s.version)return edition
+  if(s.twist&&s.version===x.version.replace('.0.0','.1.0')){
     const change=s.game==='besties'?'两圈匿名票选，不能自投。按总分评出气氛王，允许并列。':x.change
-    return {...x,version:s.version,change}
+    return {...edition,version:s.version,change}
   }
   return null
+}
+function tabTitle(s){
+  return '凑一桌 · '+(s?s.title+(shopEntry(s)?.ref?'（非官方）':''):'游戏大厅')
+}
+function editionLabel(x){
+  return x.ref?'非官方 · '+x.old:'原「'+x.old+'」'
+}
+function shareName(s){
+  const x=shopEntry(s)
+  return x?'《'+x.name+'》'+(x.ref?'（非官方相似玩法「'+x.old+'」）':'（'+x.tag+'）'):'《'+describe(s).title+'》'
 }
 function shelfLabel(s){
   const x=shopEntry(s)
   if(!x)return ''
-  return '<small class="shelfLabel">'+(x.old?'原「'+esc(x.old)+'」':'类似《'+esc(x.ref)+'》')+'</small>'
+  return '<small class="shelfLabel">'+esc(editionLabel(x))+'</small>'
 }
 function comparison(s){
   const x=shopEntry(s)
   if(!x)return ''
-  return '<div class="comparison"><strong>'+(x.old?'原「'+esc(x.old)+'」':'相似玩法 · 《'+esc(x.ref)+'》')+'</strong>'+
+  return '<div class="comparison"><strong>'+(x.ref?'非官方相似玩法 · '+esc(x.old):'本桌规则 · '+esc(editionLabel(x)))+'</strong>'+
     '<span lang="en">'+esc(x.en)+'</span>'+
-    (x.shared?'<p>共同玩法 · '+esc(x.shared)+'</p>':'')+'<p>'+esc(x.change)+'</p>'+(s.twist?'<p><b>本桌进阶</b> · '+esc(s.help.at(-1))+'</p>':'')+'</div>'
+    (x.shared?'<p>共同玩法 · '+esc(x.shared)+'</p>':'')+'<p>'+(x.ref?'<b>规则差异</b> · ':'')+esc(x.change)+'</p>'+(s.twist?'<p><b>本桌进阶</b> · '+esc(s.help.at(-1))+'</p>':'')+'</div>'
 }
 function searchKey(value){
   return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
@@ -106,7 +118,7 @@ function renderHall(games){
     </div><span class="genre">${esc(s.genre)}</span></article>`).join('')
   document.querySelectorAll('#library canvas').forEach(paintCity)
   filterShelf()
-  if(!state)document.title='凑一桌 · '+(catalog[focus]?.title||'游戏大厅')
+  if(!state)document.title=tabTitle(catalog[focus])
 }
 function filterShelf(){
   const n=Number($('#partySize').value),minutes=Number($('#duration').value)
@@ -193,7 +205,7 @@ function inviteHint(){
 }
 function showInvite(link,local,hint){
   show('邀请好友',`<div class="pass">
-    <div class="passTitle">${esc(describe(state.rules).title)}</div>
+    <div class="passTitle">${esc(describe(state.rules).title)}</div>${shelfLabel(state.rules)}
     <button class="passNumber" data-do="copyCode" aria-label="复制房间号 ${code}">${code} ${icon('copy')}</button>
     <canvas id="roomQR" aria-label="本房间邀请二维码"></canvas>
     <p>${local?'请连接同一局域网。':''}<span id="inviteHint">${hint}</span></p>
@@ -233,7 +245,7 @@ async function copy(number=false){
   if(field.isConnected)toast(number?'房间号已复制':'邀请链接已复制')
 }
 async function sendInvite(){
-  try{await navigator.share({title:'凑一桌',text:'来凑一桌玩《'+describe(state.rules).title+'》，房间号 '+code,url:url()})}
+  try{await navigator.share({title:'凑一桌',text:'来凑一桌玩'+shareName(state.rules)+'，房间号 '+code,url:url()})}
   catch(e){if(e.name!=='AbortError')toast('未能分享，请复制链接发给朋友')}
 }
 // Original seat sprites. A player's colour follows their seat into the game.
@@ -276,7 +288,7 @@ function editBot(p){
   botDraft={seat:p.seat,...p.companion}
   const choices=(items,key)=>'<div class="botChoices">'+Object.entries(items).map(([k,v])=>button('bot-'+key+'-'+k,v)).join('')+'</div>'
   show('陪玩设置',`<div class="botSettings">
-    <div class="botName">${face(p)}<strong>${esc(p.name)}</strong><small>${esc(describe(state.rules).title)}</small></div>
+    <div class="botName">${face(p)}<strong>${esc(p.name)}</strong><small>${esc(shareName(state.rules))}</small></div>
     <h3>难度</h3>${choices(botLevels,'level')}<p id="thinkNote"></p>
     <h3>性格</h3>${choices(botStyles,'style')}<p id="styleNote"></p>
     <div class="botFoot">${button('bot-out','移出本桌','plain')}${button('bot-save','保存设置','gold')}</div>

@@ -8,7 +8,7 @@ const themes={
 }
 const signed=n=>(n>0?'+':'')+n
 const recordedName=(m,i)=>esc(m.players.find(p=>p.seat===i)?.name||'桌友')
-const titleOf=m=>shopEntry(m)?.name||m.title||legacyInfo[m.game]?.title||m.game
+const titleOf=m=>describe(m).title||legacyInfo[m.game]?.title||m.game
 function finalLine(m){
   if(m.layout==='dice')return recordedName(m,m.loser)+(m.wild?' 藏不住了':' 今晚买单')
   if(m.layout==='mine')return m.players.find(p=>p.seat===m.winners[0]).spy?'黑心矿工获胜':'勘探队获胜'
@@ -193,13 +193,13 @@ async function showRecords(){
 }
 function listRecords(){
   show('本房战绩','<p>仅显示你参与的对局，房间最多保留最近 12 局。房间关闭后清空。</p>'+
-    archive.map((m,i)=>'<button class="archiveLine" data-do="record-'+i+'"><div>'+coverArt(describe(m))+'</div><span><b>第 '+m.id+' 局 · '+esc(titleOf(m))+'</b><small>'+finalLine(m)+'</small></span></button>').join(''))
+    archive.map((m,i)=>'<button class="archiveLine" data-do="record-'+i+'"><div>'+coverArt(describe(m))+'</div><span><b>第 '+m.id+' 局 · '+esc(titleOf(m))+'</b>'+shelfLabel(m)+'<small>'+finalLine(m)+'</small></span></button>').join(''))
   document.querySelectorAll('.archiveLine canvas').forEach(paintCity)
 }
 function readRecord(i){
   const m=archive[i]
   if(!m)return
-  show(esc(titleOf(m)),'<div class="archiveSheet">'+button('recordList','全部战绩','plain')+'<small>规则 v'+esc(m.version)+'</small>'+scoreBody(m)+'</div>')
+  show(esc(titleOf(m)),'<div class="archiveSheet">'+shelfLabel(m)+button('recordList','全部战绩','plain')+'<small>规则 v'+esc(m.version)+'</small>'+scoreBody(m)+'</div>')
 }
 function voteNext(choice){
   if(!locked&&state.phase==='end')return request('nextVote',{choice:state.nextVotes?.[state.me]===choice?null:choice})

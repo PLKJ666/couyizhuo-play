@@ -11,7 +11,7 @@ body:not(.inside) main{width:100%}
 body:not(.inside) #home{width:100%;margin:0 auto 34px;animation:none}
 #home .hallHead{position:relative;isolation:isolate;margin:0;overflow:hidden;background:#281530;border-bottom:1px solid #714051}
 .hallHead:before,.hallHead:after{position:absolute;content:"";inset:0;z-index:-1}
-.hallHead:before{background:url(night.png?v=4.8.0) center 38%/cover no-repeat;image-rendering:pixelated}
+.hallHead:before{background:url(night.png?v=4.9.0) center 38%/cover no-repeat;image-rendering:pixelated}
 .hallHead:after{background:linear-gradient(90deg,#190f23f2,#190f23c9 24%,transparent 68%),linear-gradient(0deg,#190f238c,transparent 30%)}
 .counter,#browse{width:min(1160px,92%);margin:auto}
 .counter{padding:clamp(30px,3vw,48px) 0}
@@ -237,6 +237,13 @@ dialog:has(#entry),dialog:has(.pass){width:min(440px,94vw);padding:22px 22px 24p
 .gameSearch span{font-size:14px}
 .shelfLabel{display:block;font:14px/1.55 "Microsoft Yahei",sans-serif;color:#ffcf8b;margin:3px 0 1px}
 #home .blurb h3{letter-spacing:0}
+#room #table .mast .shelfLabel{font:14px/1.35 system-ui,sans-serif;color:#ffdfa6;letter-spacing:0;margin:5px 0 0;width:fit-content;background:#100b17c9;padding:2px 5px;border-radius:4px}
+#room #table .mast .shelfLabel+small{margin-top:4px}
+#content .archiveLine .shelfLabel,#content .swapTicket .shelfLabel{color:#ffcf8b;font-size:14px}
+#content .pass .shelfLabel{margin:4px auto}
+@media(max-width:359px){
+  #home .blurb .shelfLabel{font-size:13px;letter-spacing:-.55px}
+}
 #home .blurb .shelfLabel{min-height:22px}
 .comparison{background:#ffcc7a0b;border-left:3px solid #da9567;padding:9px 12px;margin:12px 0;font-size:14px;text-align:left;line-height:1.55;overflow-wrap:anywhere}
 .comparison strong{color:#ffda99}
