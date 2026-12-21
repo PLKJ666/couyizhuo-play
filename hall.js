@@ -1,4 +1,80 @@
 // The catalogue and pre-game flow use the same rules and seats as the table.
+// Keep the signed rules and historical records unchanged. These display
+// names and comparisons are scoped to the specific editions reviewed.
+const shopNames={
+  dice:{
+    version:'3.0.0',name:'吹牛骰',old:'今晚谁买单',tag:'三骰 · 猜刚好',
+    en:"Liar’s Dice",aliases:'大话骰 吹牛骰子 骰盅 大话色 吹牛色 骰子 说谎者骰子',
+    change:'每人 3 颗骰，1 点不万能。每局可重摇一颗，还能猜上家报的数量刚好命中。'
+  },
+  'wild-ones':{
+    version:'1.0.0',name:'大话骰',old:'一点都不老实',tag:'五骰 · 万能点',
+    en:"Liar’s Dice",aliases:'吹牛骰 吹牛骰子 大话色 骰盅 骰子 吹牛色 万能骰',
+    change:'每人 5 颗骰。叫 1 时只数 1，之后改叫其他点，1 仍算万能。每轮赢家先叫。'
+  },
+  besties:{
+    version:'2.0.0',name:'谁最有可能',old:'损友鉴定局',tag:'匿名票选',
+    en:"Who’s Most Likely To",aliases:'谁最可能 谁最有可能会 谁会 最有可能的人 指人游戏',
+    change:'大家轮流主持两圈，每题匿名投票，可弃权、不能自投。每票 1 分，平票可并列。'
+  },
+  miners:{
+    version:'1.0.0',ref:'矮人矿坑',en:'Saboteur',aliases:'矮矿 矮人礦坑 矿工 隐藏阵营 坏矮人',
+    shared:'隐藏阵营、拼矿道、找金门',change:'本桌用矿灯计步。探门和拆路各一次，勘探队须在灯灭前接通金门。'
+  },
+  pirates:{
+    version:'1.0.0',ref:'印加宝藏',en:'Incan Gold / Diamant',aliases:'印加寶藏 钻石 矿坑探险 见好就收',
+    shared:'同时决定去留，重复灾害会损失未存的收获',change:'本桌共出海三次，独自返航可独得悬赏。最后只比金库里的金币。'
+  },
+  'time-bomb':{
+    version:'1.0.0',ref:'爆炸猫',en:'Exploding Kittens',aliases:'炸弹猫 爆炸貓 炸彈貓 拆弹 抽牌',
+    shared:'抽牌避险、化解炸弹再藏回',change:'本桌有生命和星章。有人生命归零或牌堆抽空就结算，存活者比星章加生命。'
+  },
+  crown:{
+    version:'1.0.0',ref:'富饶之城',en:'Citadels',aliases:'富饒之城 选角 暗选',
+    shared:'暗选角色、猜对手意图',change:'本桌同时派廷臣，允许撞角。每人每个角色限用一次，五轮后按声望排名。'
+  },
+  'boss-run':{
+    version:'2.0.0',ref:'苏格兰场',en:'Scotland Yard',aliases:'蘇格蘭場 追捕 X先生 X先生逃跑 追踪',
+    shared:'合力排除地点、追捕逃跑者',change:'本桌由系统藏起老板，每天三地选一。四天内要在线索达标当天堵对地点。'
+  },
+  starship:{
+    version:'2.0.0',ref:'太空警报',en:'Space Alert',aliases:'太空警報 太空警戒 飞船 合作 生存',
+    shared:'分工应对飞船危机',change:'本桌按回合出维修牌，五班内修满三个舱。和上家修不同舱可接力多修 1 点。'
+  },
+  'money-trail':{
+    version:'2.0.0',ref:'唐人街',en:'Chinatown',aliases:'唐人街大亨 交易 谈判 分钱 商业',
+    shared:'面对面谈价、协商各自收益',change:'本桌谈的是 7 万合同，搭档只能还价一次。六轮后公共资金仍在，身家最高者胜。'
+  },
+  plastic:{
+    version:'3.0.0',ref:'死亡寒冬',en:'Dead of Winter',aliases:'死亡寒冬 半合作 秘密目标',
+    shared:'团队共同生存，每人另有秘密目标',change:'本桌经营公司，红牌可被审计。撑过四季才比个人奖金，公司倒闭就全桌输。'
+  }
+}
+function shopEntry(s){
+  const x=shopNames[s.game]
+  return x?.version===s.version?x:null
+}
+function shelfLabel(s){
+  const x=shopEntry(s)
+  if(!x)return ''
+  return '<small class="shelfLabel">'+(x.old?'原「'+esc(x.old)+'」':'类似《'+esc(x.ref)+'》')+'</small>'
+}
+function comparison(s){
+  const x=shopEntry(s)
+  if(!x)return ''
+  return '<div class="comparison"><strong>'+(x.old?'原「'+esc(x.old)+'」':'相似玩法 · 《'+esc(x.ref)+'》')+'</strong>'+
+    '<span lang="en">'+esc(x.en)+'</span>'+
+    (x.shared?'<p>共同玩法 · '+esc(x.shared)+'</p>':'')+'<p>'+esc(x.change)+'</p></div>'
+}
+function searchKey(value){
+  return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
+}
+function onShelf(s,q){
+  if(!q)return true
+  const a=shopEntry(s)
+  const text=[s.title,s.genre,s.intro,a?.name,a?.old,a?.ref,a?.en,a?.aliases,a?.shared,a?.tag].join(' ')
+  return searchKey(text).includes(q)
+}
 function coverArt(s){
   const city=s.cover==='chase'&&s.game!=='starship'
   return `<div aria-hidden="true" class="cover ${s.cover} art-${s.game}">${city?'<canvas width="192" height="104"></canvas>':''}</div>`
@@ -16,7 +92,7 @@ function renderHall(games){
   $('#library').innerHTML=list.map(s=>`<article class="poster" data-game="${s.game}">
     ${coverArt(s)}
     <div class="blurb">
-      <h3>${esc(s.title)}</h3>
+      <h3>${esc(s.title)}</h3>${shelfLabel(s)}
       ${gameFacts(s)}
       <div class="launch">
         <button data-do="open-${s.game}" aria-label="创建房间 · ${esc(s.title)}">${icon('plus')}开桌</button>
@@ -29,13 +105,15 @@ function renderHall(games){
 }
 function filterShelf(){
   const n=Number($('#partySize').value),minutes=Number($('#duration').value)
+  const q=searchKey($('#gameQuery').value)
   let count=0
   for(const el of document.querySelectorAll('#library .poster')){
     const s=catalog[el.dataset.game]
-    el.hidden=!!((n&&(n<s.minPlayers||n>s.maxPlayers))||(minutes&&s.minutes>minutes))
+    el.hidden=!!(!onShelf(s,q)||(n&&(n<s.minPlayers||n>s.maxPlayers))||(minutes&&s.minutes>minutes))
     if(!el.hidden)count++
   }
   $('#gameCount').textContent=count+' 款'
+  $('#searchCount').textContent=q?count+' 款':''
   $('#emptyShelf').hidden=count>0
   $('.surprise').disabled=!count
 }
@@ -61,7 +139,7 @@ function entry(join,room='',random=false){
   const known=join&&readRoom(room)
   const hint=join?'输入房间号，或直接粘贴邀请链接。':'开桌后可邀请好友，也可以添加陪玩。'
   const preview=join?'':`<div class="gameTicket">${coverArt(s)}<div><b>${esc(s.title)}</b>${gameFacts(s)}</div></div>
-    <p class="how">${esc(s.intro)}${lessonFor(s)?button('guide-entry','学玩法','learnLink'):''}</p>`
+    ${comparison(s)}<p class="how">${esc(s.intro)}${lessonFor(s)?button('guide-entry','学玩法','learnLink'):''}</p>`
   show(join?(known?'朋友邀你入座':'加入房间'):'创建房间',`${preview}
     <form id="entry">
       ${join?`<label>房间号<input name="code" placeholder="6 位房间号或邀请链接" inputmode="numeric" autocomplete="off" enterkeyhint="next" required value="${known||''}"></label>`:''}
@@ -193,7 +271,7 @@ function editBot(p){
   botDraft={seat:p.seat,...p.companion}
   const choices=(items,key)=>'<div class="botChoices">'+Object.entries(items).map(([k,v])=>button('bot-'+key+'-'+k,v)).join('')+'</div>'
   show('陪玩设置',`<div class="botSettings">
-    <div class="botName">${face(p)}<strong>${esc(p.name)}</strong><small>${esc(state.rules.title)}</small></div>
+    <div class="botName">${face(p)}<strong>${esc(p.name)}</strong><small>${esc(describe(state.rules).title)}</small></div>
     <h3>难度</h3>${choices(botLevels,'level')}<p id="thinkNote"></p>
     <h3>性格</h3>${choices(botStyles,'style')}<p id="styleNote"></p>
     <div class="botFoot">${button('bot-out','移出本桌','plain')}${button('bot-save','保存设置','gold')}</div>

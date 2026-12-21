@@ -57,7 +57,11 @@ const legacyInfo={
   dice:{layout:'dice',title:'今晚谁买单',minutes:8,genre:'吹牛骰子',cover:'night',intro:'看好自己的暗骰，猜猜谁在虚张声势。'},
   plastic:{layout:'cards',title:'塑料友情',minutes:15,genre:'心机卡牌',cover:'office',intro:'一起保住公司，偷偷把年终奖装进口袋。'}
 }
-const describe=s=>s.schema===2?s:{...legacyInfo[s.game],...s}
+function describe(s){
+  const info=s.schema===2?s:{...legacyInfo[s.game],...s}
+  const x=shopEntry(s)
+  return x?.name?{...info,title:x.name,genre:x.tag}:info
+}
 function pick(spec){
   currentRules=describe(spec)
   document.title='凑一桌 · '+currentRules.title
@@ -75,7 +79,7 @@ async function switchMenu(){
     const n=state.players.length
     const fits=s=>n>=s.minPlayers&&n<=s.maxPlayers
     const games=Object.values(catalog).filter(s=>s.game!==state.rules.game).sort((a,b)=>Number(fits(b))-Number(fits(a)))
-    const ticket=s=>button('swap-'+s.game,coverArt(s)+'<span>'+esc(s.title)+gameFacts(s)+
+    const ticket=s=>button('swap-'+s.game,coverArt(s)+'<span>'+esc(s.title)+shelfLabel(s)+gameFacts(s)+
       (fits(s)?'':'<small>'+(n>s.maxPlayers?'超出 '+(n-s.maxPlayers)+' 人':'还差 '+(s.minPlayers-n)+' 人')+'</small>')+'</span>','swapTicket',n>s.maxPlayers)
     show('同房换游戏','<p class="swapNote">当前 '+n+' 人 · 选择后回等待区。座位、语音、聊天和战绩都保留。</p>'+
       (games.some(fits)?'<h3 class="groupTitle">当前人数可玩</h3>'+games.filter(fits).map(ticket).join(''):'')+
@@ -218,7 +222,7 @@ function drawRoom(){
     message=mine?'轮到你了':'等待 '+who(turn)+' 叫骰'
     controls=diceTray(spec,players.find(p=>p.seat===me),bid)
     if(mine){
-      choice={n:bid?bid.n+Number(bid.f===6):1,f:bid?bid.f%6+1:1}
+      choice=openingBid(bid)
       if(spec.variant==='precision')controls+='<div class="officeRow">'+(players.find(p=>p.seat===me).reroll?button('shake','重摇一颗 · 余 1 次','chip'):'<small>重摇已用</small>')+(bid?button('precision','猜刚好 · 命中扣 2','chip'):'')+'</div>'
       controls+='<div id="picker"></div>'
     }
@@ -227,6 +231,9 @@ function drawRoom(){
     <div class="seats">${seats}</div><div class="controls">${controls}${state.trail?dieHistory():''}${switcher}</div>
     ${phase!=='end'&&owner?button('cancel','结束本局','plain cancel'):''}`
   if($('#picker')) picker()
+}
+function openingBid(bid){
+  return {n:bid?bid.n+Number(bid.f===6):1,f:bid?bid.f%6+1:1}
 }
 function picker(){
   const {bid,players}=state,{n,f}=choice
@@ -251,6 +258,7 @@ document.addEventListener('click',e=>{
   if(act==='audio'){sound=!sound;localStorage.sound=sound?'on':'off';audio()}
   tone([480])
   if(act==='audio')return
+  if(act==='undoDraft')return undoDraft()
   if(act.startsWith('open-')){pick(catalog[act.slice(5)]);return entry(false)}
   if(act.startsWith('bot-'))return botAction(act)
   if(act.startsWith('guide-'))return guideAction(act)
@@ -285,6 +293,7 @@ document.addEventListener('click',e=>{
   if(act==='surprise')return surprise()
   if(act==='reloadHall')return request('ping')
   if(act==='resetFilters'){
+    $('#gameQuery').value=''
     $('#partySize').value=$('#duration').value=0
     return filterShelf()
   }
@@ -304,6 +313,7 @@ document.addEventListener('click',e=>{
     else choice.n+=act==='more'?1:-1
     if(state.bid?.n===choice.n)choice.f=Math.max(choice.f,state.bid.f+1)
     deskRedraw(picker)
+    reviewDraft()
     return updateCoach()
   }
   modal.close()
@@ -323,6 +333,7 @@ async function poll(){
   if(!locked)await request(token?'state':'ping')
   schedulePoll()
 }
+$('#gameQuery').oninput=filterShelf
 $('#partySize').onchange=$('#duration').onchange=filterShelf
 modal.addEventListener('cancel',e=>{if($('#entry[aria-busy]'))e.preventDefault()})
 modal.addEventListener('close',()=>{

@@ -82,6 +82,7 @@ function finishDesk(){
   for(const b of root.querySelectorAll('.paper,.station,.tile,.mineCell.legal,.questions .chip,.option[data-do^="tbl-select-"],.courtCard,.officeRow .chip,.partsRow .chip,.targets .chip[data-do^="tbl-select-"]')){
     b.setAttribute('aria-pressed',b.matches('.picked,.chosen,.marked'))
   }
+  reviewDraft()
   updateCoach()
 }
 function deskRedraw(fn,act=''){
@@ -177,4 +178,94 @@ function fuseActions(opts,bury){
   }).join('')
   return '<div class="callout">'+(bury?'防爆服已消耗，选一处藏回炸弹':'扫描立即生效，抽牌与换顶需确认')+'</div><div class="pickrow">'+cards+'</div>'+
     sendChoice(selected?(bury?'确认藏入第 '+(selected.depth+1)+' 张':selected.key==='cut'?'确认换顶并抽牌':'确认抽一张'):bury?'请选择藏牌位置':'请选择行动',!selected)
+}
+
+// A local draft is disposable. No network action, locked choice or consumed
+// resource can be undone here. Use only the same data visible at this seat.
+function draftNote(){
+  const {rules:s,board:b,players,me,company:c,options,offer}=state
+  if(state.phase!=='play'||!shopEntry(s)||offer)return
+  const self=players.find(p=>p.seat===me)
+  if(s.layout==='dice'){
+    if(!$('#picker .faces'))return
+    const {n,f}=choice,wild=s.flow?.wild
+    const have=self.dice.filter(x=>x===f||x===wild).length
+    const need=n-have
+    const others=(players.length-1)*s.dicePerPlayer
+    return (wild&&f===wild?'只数 1 点 · ':'')+(need<=0?'自己的骰子已够数':need>others?'即使别人全中也不够':'其余 '+others+' 颗里还要中 '+need+' 颗')
+  }
+  if(c){
+    const d=turnDraft,card=self.hand.find(x=>x.id===d.id)
+    if(!card&&!d.skill&&d.slot===undefined&&!d.broadcast)return
+    const pool=x=>x?.effects?.find(e=>e[0]==='pool')?.[1]||0
+    const ability=s.skills.find(x=>x.id===d.skill)
+    const due=(c.turns+1)%players.length===0?c.rent:0
+    const fallback=Math.max(0,c.cash+pool(ability)+pool(s.fallback)-due)
+    if(s.variant==='audit')return '弃牌后现金 '+fallback+(due?'（已扣季末开支）':'')+(ability?' · 技能照用':'')
+    if(s.variant==='bargain'){
+      if(card?.color==='blue')return '签约我得 '+(7-(d.share??3))+' 万，拒签我得 1 万'+(ability?'（另计技能）':'')
+      return '弃牌注资后公共资金 '+fallback+' 万'
+    }
+    if(s.variant==='chase'){
+      if(d.slot!==undefined&&d.slot===self.tip)return '这里已被你的线索排除，确认还要去吗？'
+      if(d.slot!==undefined&&c.tips.some(x=>x.endsWith(routeNames[d.slot])))return '公开情报已排除此地，可改选其他地点'
+      const after=Math.max(0,c.cash+pool(ability)+pool(card))
+      return (card?'出牌后':'当前')+'还差 '+Math.max(0,c.threshold-after)+' 条线索 · 堵对另加 '+players.length*2
+    }
+    if(s.variant==='systems'){
+      if(d.slot===undefined)return '先选舱段，才能计算实修'
+      const gap=c.threshold/3-c.parts[d.slot]
+      if(!gap)return '这个舱已修满，换舱可避免浪费'
+      const relay=Number(c.previous!=null&&d.slot!==c.previous)
+      if(!card)return moduleNames[d.slot]+'还差 '+gap+' 点'+(relay?' · 接力 +1':'')
+      const total=pool(card)+pool(ability)+relay
+      return moduleNames[d.slot]+'还差 '+Math.max(0,gap-total)+' 点'+(total>gap?' · 溢出 '+(total-gap):' · 实修 +'+total)
+    }
+    return
+  }
+  const x=options?.find(o=>o.key===plan.key)
+  if(!x)return
+  if(s.layout==='voyage'){
+    const bank=self.bank+self.loot
+    if(x.key==='sail')return '若沉船会丢 '+self.loot+' 金，金库保留 '+self.bank+' 金'
+    return players.filter(p=>p.sailing).length===1?'独自返航后金库 '+(bank+b.bounty)+' 金':'结伴返航后金库 '+bank+' 金，独返 '+(bank+b.bounty)+' 金'
+  }
+  if(s.layout==='court'){
+    const bonus=x.role===b.favor?s.config.favorBonus:0
+    const target=players.find(p=>p.seat===x.target)
+    if(x.role==='oracle'&&['spy','regent'].every(k=>target.used.includes(k)))return '目标已用过摄政王和刺客，预言无法命中'
+    if(x.role==='envoy'&&target.used.includes('envoy'))return '对方已用过使节，本轮无法互选'
+    const effect={regent:'独派 +6，撞角 +1',knight:'自得 3 分，保护两人',spy:'最多夺 '+Math.min(3,target?.prestige||0)+' 分',envoy:'互选额外 +4',oracle:'猜中额外 +5',bard:'按出场角色种类得分'}[x.role]
+    return effect+(bonus?' · 另加受宠 '+bonus+' 分':'')
+  }
+  if(s.layout==='mine')return (x.mask?'铺路':x.key.startsWith('probe')?'探门':x.key.startsWith('blast')?'拆路':'弃换')+'后剩 '+(b.left-1)+' 步'+(b.left===1?' · 最后一步':'')
+  if(s.layout==='spotlight'){
+    if(b.stage!=='vote')return x.key==='pass'?'跳过本题，交给下位主持人':'公开这道题，全桌一起投票'
+    return (x.key==='abstain'?'弃权不计票':'匿名投票')+' · 提交后还等 '+players.filter(p=>p!==self&&!p.locked).length+' 人'
+  }
+  if(s.layout==='fuse'){
+    if(b.stage==='bury')return '从牌顶数第 '+(x.depth+1)+' 张 · 仅你知道'
+    const top=self.peek?.[x.key==='cut'?1:0]
+    if(top==='炸弹')return self.armor?'会消耗防爆服，随后藏回炸弹':'会失去 1 生命'+(self.life===1?'，本局结束':'')
+    if(top)return '预计抽到'+top+(x.key==='cut'?' · 消耗换顶':'')
+    return x.key==='cut'?'首张移到底部，立即抽第二张':'若抽到炸弹，将消耗'+(self.armor?'防爆服':'1 生命')
+  }
+}
+function reviewDraft(){
+  const dock=$('#table .dock')
+  if(!dock)return
+  const note=draftNote()
+  if(!note)return
+  const base=state.rules.layout==='dice'?openingBid(state.bid):null
+  const dirty=!base||choice.n!==base.n||choice.f!==base.f
+  const reset=dirty?button('undoDraft','重选'):''
+  dock.insertAdjacentHTML('afterbegin','<div class="draftNote"><span role="status">'+esc(note)+'</span>'+reset+'</div>')
+}
+function undoDraft(){
+  if(locked||state.phase!=='play'||!$('#table .draftNote'))return
+  if(state.board)plan={}
+  if(state.company)turnDraft={}
+  deskRedraw(render)
+  const goal=$('#table .papers,#table .tileRow,#table .pickrow,#table .courtPack,#table .questions,#table .amount,#table .laneRow')
+  goal?.scrollIntoView({block:'nearest'})
 }

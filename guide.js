@@ -120,6 +120,7 @@ const hintKey=s=>'tips.'+s.game+'.'+s.version
 const hintsOn=s=>localStorage.getItem(hintKey(s))!=='off'
 let reading
 function openGuide(spec,origin,tab=0){
+  spec=describe(spec)
   const lesson=lessonFor(spec)
   if(!lesson){
     legacyRules(spec)
@@ -148,13 +149,13 @@ function refreshGuide(){
   document.querySelectorAll('.guideNav button').forEach((x,i)=>x.setAttribute('aria-pressed',String(tab===i)))
   if(tab===0){
     area.innerHTML=`<div class="guideArt">${coverArt(s)}<strong>${esc(l.goal)}</strong></div>
-      <ol class="quickSteps">${l.steps.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><p class="watch">${esc(l.watch)}</p>
+      ${comparison(s)}<ol class="quickSteps">${l.steps.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><p class="watch">${esc(l.watch)}</p>
       ${button('guide-page1',icon('dice')+'练习两手','tryIt')}`
     if(area.querySelector('canvas'))paintCity(area.querySelector('canvas'))
   }else if(tab===1)drawDrill()
   else{
     area.innerHTML=`<div class="reference">${gameFacts(s)}<small>规则 v${esc(s.version)}</small></div>
-      ${s.help.map((text,i)=>`<details class="rulePart" ${i?'':'open'}><summary>${esc(l.labels[i])}</summary><p>${esc(text)}</p></details>`).join('')}
+      ${comparison(s)}${s.help.map((text,i)=>`<details class="rulePart" ${i?'':'open'}><summary>${esc(l.labels[i])}</summary><p>${esc(text)}</p></details>`).join('')}
       ${button('guide-expand','全部展开','tryIt')}`
   }
   area.scrollTop=0

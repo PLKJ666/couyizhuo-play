@@ -8,7 +8,7 @@ const themes={
 }
 const signed=n=>(n>0?'+':'')+n
 const recordedName=(m,i)=>esc(m.players.find(p=>p.seat===i)?.name||'桌友')
-const titleOf=m=>m.title||legacyInfo[m.game]?.title||m.game
+const titleOf=m=>shopEntry(m)?.name||m.title||legacyInfo[m.game]?.title||m.game
 function finalLine(m){
   if(m.layout==='dice')return recordedName(m,m.loser)+(m.wild?' 藏不住了':' 今晚买单')
   if(m.layout==='mine')return m.players.find(p=>p.seat===m.winners[0]).spy?'黑心矿工获胜':'勘探队获胜'

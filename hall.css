@@ -11,7 +11,7 @@ body:not(.inside) main{width:100%}
 body:not(.inside) #home{width:100%;margin:0 auto 34px;animation:none}
 #home .hallHead{position:relative;isolation:isolate;margin:0;overflow:hidden;background:#281530;border-bottom:1px solid #714051}
 .hallHead:before,.hallHead:after{position:absolute;content:"";inset:0;z-index:-1}
-.hallHead:before{background:url(night.png?v=4.6.0) center 38%/cover no-repeat;image-rendering:pixelated}
+.hallHead:before{background:url(night.png?v=4.7.0) center 38%/cover no-repeat;image-rendering:pixelated}
 .hallHead:after{background:linear-gradient(90deg,#190f23f2,#190f23c9 24%,transparent 68%),linear-gradient(0deg,#190f238c,transparent 30%)}
 .counter,#browse{width:min(1160px,92%);margin:auto}
 .counter{padding:clamp(30px,3vw,48px) 0}
@@ -226,4 +226,39 @@ dialog:has(#entry),dialog:has(.pass){width:min(440px,94vw);padding:22px 22px 24p
   #table .hostTools .fillTable{padding-inline:6px}
   #table .hostTools button svg{display:none}
   #room .lounge .botSeat small{letter-spacing:-.4px}
+}
+
+/* Familiar names and edition markers */
+#browse .gameSearch{display:flex;align-items:center;margin:-3px 0 18px;padding:0 13px;border:1px solid #634565;background:#251730;color:#ffe0a6;border-radius:10px;gap:9px}
+#browse .gameSearch:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.gameSearch svg,.gameSearch span{flex:none}
+#browse #gameQuery{min-width:0;flex:1;padding:0;font-size:16px;min-height:46px;margin:0;color:var(--cream);border:0;outline:0;background:none;box-shadow:none}
+#gameQuery::placeholder{color:#c0a9c7}
+.gameSearch span{font-size:14px}
+.shelfLabel{display:block;font:14px/1.55 "Microsoft Yahei",sans-serif;color:#ffcf8b;margin:3px 0 1px}
+#home .blurb h3{letter-spacing:0}
+#home .blurb .shelfLabel{min-height:22px}
+.comparison{background:#ffcc7a0b;border-left:3px solid #da9567;padding:9px 12px;margin:12px 0;font-size:14px;text-align:left;line-height:1.55;overflow-wrap:anywhere}
+.comparison strong{color:#ffda99}
+.comparison span{display:block;font:14px/1.5 system-ui,sans-serif;color:#d8bfdc}
+#content .comparison p{font-size:14px;margin:4px 0 0;line-height:1.55;color:#ffe8d5}
+#room .draftNote{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;color:var(--light);gap:8px;font-size:14px;line-height:1.4;text-align:left}
+#room .draftNote span{flex:1}
+#room .draftNote button{border:1px solid var(--trim);border-radius:8px;min-width:55px;min-height:44px;background:var(--raised);font-size:14px}
+@media(max-width:979px){
+  .playing #table:has(.draftNote) button:not(.dock button){scroll-margin-bottom:170px}
+}
+@media(max-width:610px){
+  #browse .gameSearch{margin:0 0 12px}
+  #home .shelfLabel{font-size:14px;letter-spacing:-.45px}
+}
+@media(max-width:879px){
+  #browse .browseTop{flex-wrap:wrap}
+  #browse .gameSearch{width:100%;margin:0}
+}
+@media(min-width:880px){
+  #browse .browseTop{display:grid;grid-template-columns:auto minmax(200px,400px) auto;gap:20px}
+  #browse .gameSearch{margin:0}
+  #browse .filters{grid-column:3;grid-row:1}
+  #browse .gameSearch{grid-column:2;grid-row:1}
 }
