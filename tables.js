@@ -73,11 +73,11 @@ function voyagePanel(b,me,opts){
   return `<div class="seaDesk">${seaView(b)}
     <div class="seaStats"><div>船上<strong>${me.loot} 金</strong></div><div>独返悬赏<strong>${b.bounty} 金</strong></div><div>沉船风险<strong>${b.danger}%</strong></div></div>
     <div class="route">${route}</div>
-    <small>预警 · ${b.risks.map(esc).join(' / ')||'暂时安全'}　同一灾害再现即沉船</small>
+    <small>${me.stash?'满 4 金可寄存一次 · ':''}预警 · ${b.risks.map(esc).join(' / ')||'暂时安全'}　同一灾害再现即沉船</small>
   </div>
   ${opts.length?'<div class="pickrow">'+opts.map(x=>actionCard(x,x===selected)).join('')+'</div>'+
-    sendChoice(selected?selected.key==='port'?'确认返航 · 保住 '+me.loot+' 金':'确认留船 · 冒险 '+me.loot+' 金':'请选择航向',!selected):
-    state.result?'':'<div class="secretPanel">'+(!me.sailing?'你已返航，金库安全。等待本航次结束。':'你的选择已锁定 · '+(me.mine==='port'?'返航':'继续探险'))+'</div>'}
+    sendChoice(selected?selected.key==='stash'?'确认寄存 · 留船':selected.key==='port'?'确认返航 · 保住 '+me.loot+' 金':'确认留船 · 冒险 '+me.loot+' 金':'请选择航向',!selected):
+    state.result?'':'<div class="secretPanel">'+(!me.sailing?'你已返航，金库安全。等待本航次结束。':'你的选择已锁定 · '+(me.mine==='stash'?'寄存并留船':me.mine==='port'?'返航':'继续探险'))+'</div>'}
   ${b.report?'<div class="report">'+(b.summary?'<b>'+esc(b.summary)+'</b><br>':'')+'上次揭晓 · '+b.report.map(x=>who(x.seat)+' '+esc(x.decision)).join('　')+'</div>':''}`
 }
 const sigils={regent:'♛',knight:'♜',spy:'♞',envoy:'⚜',oracle:'✧',bard:'♫'}
@@ -92,7 +92,7 @@ function courtPanel(b,me,opts){
   const selected=opts.find(x=>x.key===plan.key)
   const choices=targets.map(x=>button('tbl-select-'+x.key,seatChip(x.target)+who(x.target),'chip'+(selected===x?' chosen':''))).join('')
   const locked=me.mine?.split('-')
-  return `${state.result?'':'<div class="courtDesk">本轮受宠　<b>'+sigils[b.favor]+' '+esc(roleName(b.favor))+'</b>　额外 +'+state.rules.config.favorBonus+' 声望</div>'}
+  return `${state.result?'':'<div class="courtDesk">本轮受宠　<b>'+sigils[b.favor]+' '+esc(roleName(b.favor))+'</b>　'+(state.rules.twist==='intrigue'?'独宠才加 ':'额外 +')+state.rules.config.favorBonus+' 声望'+(state.rules.twist==='intrigue'?' · 护驾 +2':'')+'</div>'}
     ${opts.length?'<div class="courtPack">'+cards+'</div>'+(choices?'<div class="targets">指定对象 '+choices+'</div>':'')+
        sendChoice(selected?'派出'+selected.label+(selected.target===null?'':' · '+state.players.find(p=>p.seat===selected.target).name):targets.length?'请选择对象':'选择一位廷臣',!selected):locked&&!state.result?
        '<div class="secretPanel">已锁定 · '+esc(roleName(locked[0]))+(locked[1]?' → '+who(Number(locked[1])):'')+'</div>':''}
@@ -128,7 +128,7 @@ function minePanel(b,me,opts){
   return `<div class="mineTop"><b>${glyph('lantern')} 矿灯 · 剩 ${b.left} 步</b>${button('tbl-private',plan.secret?'收起身份':'查看身份','chip')}</div>
     ${plan.secret?'<div class="secretPanel">'+role+(secret?'　探测结果 '+secret:'')+'</div>':''}
     <div class="mineGrid">${grid}</div>
-    <small>亮路连通入口 · 暗路已断开 · 内鬼 ${b.spies} 人</small>
+    <small>亮路连通入口 · ${b.supplies?'首通空门补 3 步':'暗路已断开'} · 内鬼 ${b.spies} 人</small>
     ${opts.length?'<div class="tileRow">'+tiles+button('tbl-rotate','旋转 ↻','chip',plan.tool!=='lay')+button('tbl-auto',selected?.mask?'下一处':'找落点','chip',!canLay)+'</div>'+
       '<div class="targets">'+button('tbl-probe','探门 ×'+me.probe,'chip'+(plan.tool==='probe'?' chosen':''),!opts.some(x=>x.key.startsWith('probe-')))+
       button('tbl-blast','拆路 ×'+me.blast,'chip'+(plan.tool==='blast'?' chosen':''),!opts.some(x=>x.key.startsWith('blast-')))+
@@ -150,7 +150,7 @@ function renderAdventure(switcher){
     (mine?mode==='spotlight'?'请投票':'请暗选':'等待其他玩家')+' · '+locked+'/'+active+' 已锁定':turn===me?'轮到你了':'轮到 '+who(turn)
   const seats=players.map(p=>{
     const stats={
-      spotlight:'人气 '+p.votes,
+      spotlight:p.points!=null?p.votes+' 票 · '+p.points+' 分':'人气 '+p.votes,
       fuse:'♥ '+p.life+'　★ '+p.stars+'　盾 '+p.armor,
       voyage:'金库 '+p.bank+' · '+(p.sailing?'在船 '+p.loot:'已返航'),
       court:'声望 '+p.prestige+' · 已派 '+(p.used?.length||0),
@@ -182,17 +182,17 @@ function renderAdventure(switcher){
 function spotlightPanel(b,me,opts){
   const voting=b.stage==='vote',last=b.report
   const picked=opts.find(o=>o.key===plan.key)
-  const cards=opts.map(o=>button('tbl-select-'+o.key,(o.key.startsWith('vote-')?seatChip(Number(o.key.slice(5))):'')+esc(o.label),'chip'+(o===picked?' chosen':''))).join('')
+  const cards=opts.map(o=>button('tbl-select-'+o.key,(o.key.startsWith('vote-')?seatChip(Number(o.key.slice(5))):'')+(o.rare?'冷门 · ':'')+esc(o.label),'chip'+(o===picked?' chosen':''))).join('')
   const action=opts.length?'<div class="questions '+(voting?'ballot':'')+'">'+cards+'</div>'+
     sendChoice(picked?(voting?'锁定 · ':picked.key==='pass'?'':'公开 · ')+picked.label:voting?'请选择一位朋友':'请挑一个话题',!picked):''
   const previous=last?'<div class="resultsSlip"><small>上题揭晓</small><b>'+esc(last.question)+'</b>'+
-    last.tally.map(x=>'<div class="tally"><span>'+who(x.seat)+'</span><meter min="0" max="'+state.players.length+'" value="'+x.votes+'"></meter><strong>'+x.votes+' 票</strong></div>').join('')+
+    last.tally.map(x=>'<div class="tally"><span>'+who(x.seat)+'</span><meter min="0" max="'+state.players.length+'" value="'+x.votes+'"></meter><strong>'+x.votes+' 票'+(x.points!=null?' · '+x.points+' 分':'')+'</strong></div>').join('')+
     (last.tally[0].votes?'<p>加映 · '+esc(last.encore)+'<br>自由参与，随时跳过</p>':'大家都弃权了')+'</div>':''
   if(state.result)return previous
   const locked=me.mine==='abstain'?'你已弃权':me.mine?'你的票投给了 '+who(Number(me.mine.slice(5))):''
   return (voting?'':previous)+'<div class="promptDesk">'+glyph('mic')+'<small>本次主持 · '+who(b.speaker)+'</small><b>'+
     (voting?esc(b.question):opts.length?'挑一道题给全桌':'等主持人揭题')+'</b><small>'+
-    (voting?'匿名投票 · 每获一票得 1 分':'可以跳过，不用解释')+'</small></div>'+action+
+    (voting?b.rare?'冷门题 · 恰好一票额外 +1 分':'匿名投票 · 每获一票得 1 分':'可以跳过，不用解释')+'</small></div>'+action+
     (locked?'<div class="secretPanel">'+locked+' · 等待揭晓</div>':'')+(voting?previous:'')
 }
 function dieHistory(){
@@ -213,16 +213,21 @@ function diceAction(act){
 function splitButtons(value,op){
   return '<div class="partsRow">'+[1,2,3,4,5,6].map(n=>button(op+'-'+n,n+' 万','chip'+(n===value?' chosen':''))).join('')+'</div>'
 }
+function freshPair(a,b){
+  const pairs=state.company?.pairs
+  return pairs&&b!=null&&!pairs.some(pair=>pair.includes(a)&&pair.includes(b))
+}
 function responseDesk(q,active){
+  const first=freshPair(q.sender,q.receiver)
   const audit=q.kind==='audit'
   const head='<div class="agreement response">'+(audit?glyph('stamp'):contractSplit(q.share))+'<small>'+who(q.sender)+' · '+esc(q.card)+(q.skill?' ＋ '+esc(q.skill):'')+'</small><b>'+
-   (audit?'要动用本局唯一的审计吗？':(q.counter?'还价':'合同')+' · '+who(q.sender)+' '+(7-q.share)+' 万，'+who(q.receiver)+' '+q.share+' 万')+'</b><p>'+esc(q.text)+'</p>'
+   (audit?'要动用本局唯一的审计吗？':(q.counter?'还价':'合同')+' · '+who(q.sender)+' '+(7-q.share)+' 万，'+who(q.receiver)+' '+q.share+' 万')+'</b>'+(first?'<small>首次合作 · 签约双方各另得 2 万</small>':'')+'<p>'+esc(q.text)+'</p>'
   const wait='<small>等待 '+who(state.turn)+(audit?' 决定是否审计':' 签字')+'</small>'
   if(!active)return head+wait+'</div>'
   if(audit)return head+'<small>审计将取消红牌效果，你得 1 奖金。附加技能仍生效。</small><div class="moves">'+button('reply-allow','放行','purple')+button('reply-veto','审计拦下','gold')+'</div></div>'
   const n=turnDraft.counter??q.share
   return head+'<small>拒签后改为注资，公共 +3，出牌人 +1。技能仍生效。</small><div class="moves">'+
-    button('reply-reject','拒签','purple')+button('reply-accept','签约 · 我得 '+(q.counter?7-q.share:q.share)+' 万','gold')+'</div>'+
+    button('reply-reject','拒签','purple')+button('reply-accept','签约 · 我得 '+((q.counter?7-q.share:q.share)+(first?2:0))+' 万','gold')+'</div>'+
     (q.counter?'':'<p>只可还价一次 · 我想分到</p>'+contractSplit(n)+splitButtons(n,'counter')+button('reply-counter','还价 · 我得 '+n+' 万','purple wide',n===q.share))+'</div>'
 }
 const routeNames=['车站','码头','机场']
@@ -239,14 +244,14 @@ function missionDesk(c,self,mine){
   }).join('')
   const z=c.interception
   const recap=z?'<div class="recap">第 '+z.day+' 天 · 老板在'+routeNames[z.path]+' · '+(z.hit?'命中 +'+z.gain:z.picked===null?'平票错过':'扑空')+'<br>'+z.tally.map((n,i)=>routeNames[i]+' '+n+' 票').join('　')+'</div>':''
-  const info=repair?'换舱接力 +1 · 超额维修不保留':state.result?'':(c.tips.length?c.tips.map(esc).join('　')+'<br>':'')+'仅你可见 · 老板不在'+routeNames[self.tip]
+  const info=repair?c.alert!=null?moduleNames[c.alert]+' 告急 · 已修 '+c.crew+' 人 · 两人 +2，无人 −2':'换舱接力 +1 · 超额维修不保留':state.result?'':(state.rules.twist==='finder'?'全队命中，投对的人薪资 +2<br>':'')+(c.tips.length?c.tips.map(esc).join('　')+'<br>':'')+'仅你可见 · 老板不在'+routeNames[self.tip]
   const broadcast=!repair&&mine?button('broadcast',turnDraft.broadcast?'✓ 随牌公开':'随牌公开','chip'+(turnDraft.broadcast?' chosen':'')):''
   return '<div class="mission '+(repair?'ship':'hunt')+'">'+recap+(state.result&&!repair?'':'<small>'+info+'</small><div class="laneRow">'+lanes+'</div>'+broadcast)+'</div>'
 }
 function officePlan(s,c,self,card){
   if(s.variant==='bargain'&&card?.color==='blue'){
     const n=turnDraft.share??3
-    return '<div class="agreement">我分 '+(7-n)+' 万，给对方 '+n+' 万'+contractSplit(n)+splitButtons(n,'share')+'</div>'
+    return '<div class="agreement">我分 '+(7-n)+' 万，给对方 '+n+' 万'+(freshPair(state.me,turnDraft.target)?' · 首签各 +2':'')+contractSplit(n)+splitButtons(n,'share')+'</div>'
   }
   if(s.variant==='systems'||s.variant==='chase'){
     const i=turnDraft.slot

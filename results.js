@@ -37,7 +37,7 @@ function openingText(m,s){
   const count=m.wild&&m.wild!==s.f?'本点 '+matching+' ＋ 万能 '+(s.total-matching)+' ＝ '+s.total+' 颗':
     '实际 '+s.total+' 颗'+(m.wild?' · 只数本点':'')
   return `<b>${who(s.seat)} 叫 ${s.n} 个 ${s.f} 点</b><div>${count}</div>
-    <div>${who(s.caller)} ${s.exact?'猜刚好':'质疑'}${correct?'成功':'失败'} · ${who(s.loser)} −${s.lost} 金</div>`
+    <div>${who(s.caller)} ${s.exact?'猜刚好':s.stake||'质疑'}${s.stake==='追赏成功'?'':correct?'成功':'失败'} · ${who(s.loser)} −${s.lost} 金</div>`
 }
 function rollSheet(m,s){
   return s.rolls.map(x=>'<div class="rollLine"><span>'+recordedName(m,x.seat)+'</span><div>'+
@@ -77,7 +77,7 @@ function highlight(m){
 function standings(m){
   const {layout,ranking,scenes}=m
   const rows=ranking||m.players
-  const unit={spotlight:'票',court:'声望',fuse:'分',voyage:'金',cards:m.game==='money-trail'?'万':m.labels?.score||'奖金'}[layout]
+  const unit={spotlight:m.twist==='spotlight'?'分':'票',court:'声望',fuse:'分',voyage:'金',cards:m.game==='money-trail'?'万':m.labels?.score||'奖金'}[layout]
   const max=Math.max(1,rows[0].total||0)
   return rows.map(row=>{
     const p=m.players.find(x=>x.seat===row.seat),i=p.seat,won=m.winners?.includes(i)
@@ -91,10 +91,11 @@ function standings(m){
       note=p.spy?'黑心矿工':'勘探队'
     }else{
       points=layout==='fuse'&&row.total<0?'出局':row.total+' '+esc(unit)
-      if(layout==='cards')note=(row.total-row.bonus)+' 基础 · '+(m.bankrupt?'无目标奖励':'目标 +'+row.bonus)
+      if(layout==='cards')note=(row.total-row.bonus-(row.dividend||0))+' 基础 · '+(row.dividend?'分红 +3 · ':'')+(m.bankrupt?'无目标奖励':'目标 +'+row.bonus)
       if(layout==='fuse')note='★ '+p.stars+' 星章 · ♥ '+p.life+' 生命'
       if(layout==='voyage')note=scenes.map((x,k)=>'第'+x.round+'航 '+signed(bank(x,i)-bank(scenes[k-1],i))).join(' · ')
       if(layout==='court')note=scenes.map(x=>esc(m.roles[x.cast.find(y=>y.seat===i).role])).join(' · ')
+      if(layout==='spotlight'&&m.twist==='spotlight')note=p.votes+' 票 · 冷门加分 '+(row.total-p.votes)
       if(layout==='spotlight')visual='<progress max="'+max+'" value="'+row.total+'"></progress>'
     }
     const rank=ranking&&!m.bankrupt&&!m.team&&m.winners?.length&&row.total>=0?rows.findIndex(x=>x.total===row.total)+1:''
@@ -108,12 +109,12 @@ function sceneList(m){
   const name=i=>recordedName(m,i)
   const parts=m.scenes.map((s,index)=>{
     if(m.layout==='dice')return '<details><summary>第 '+s.round+' 轮 · '+name(s.loser)+' −'+s.lost+' 金</summary>'+openingText(m,s)+rollSheet(m,s)+'</details>'
-    if(m.layout==='spotlight')return '<details><summary>'+esc(s.question)+'</summary>'+s.tally.map(x=>'<div>'+name(x.seat)+' · '+x.votes+' 票</div>').join('')+(s.tally[0].votes?'<p>加映 · '+esc(s.encore)+'</p>':'全桌弃权')+'</details>'
+    if(m.layout==='spotlight')return '<details><summary>'+(s.rare?'冷门 · ':'')+esc(s.question)+'</summary>'+s.tally.map(x=>'<div>'+name(x.seat)+' · '+x.votes+' 票'+(s.rare&&x.votes===1?' · 冷门 +1':'')+'</div>').join('')+(s.tally[0].votes?'<p>加映 · '+esc(s.encore)+'</p>':'全桌弃权')+'</details>'
     if(m.layout==='court')return '<details><summary>第 '+s.round+' 轮朝会</summary>'+s.cast.map(x=>'<div>'+name(x.seat)+' · '+esc(m.roles[x.role])+(x.target===null?'':' 对 '+name(x.target))+' '+signed(x.gain)+'　'+x.notes.map(esc).join(' ')+'</div>').join('')+'</details>'
     if(m.layout==='voyage')return '<details><summary>第 '+s.round+' 航 · '+esc(s.summary)+'</summary>'+s.bank.map(([i,x])=>'<div>'+name(i)+' 入库 '+signed(x-bank(m.scenes[index-1],i))+' 金</div>').join('')+'</details>'
-    if(s.day)return '<div><b>第 '+s.day+' 天 · '+routeNames[s.path]+' · '+(s.hit?'命中 +'+s.gain:s.picked===null?'平票':'扑空')+'</b><br>'+s.tally.map((n,i)=>routeNames[i]+' '+n+' 票').join('　')+'</div>'
-    if(s.slot!==undefined)return '<div>第 '+s.round+' 班 · '+name(s.seat)+' · '+moduleNames[s.slot]+' 实修 '+signed(s.gain)+'</div>'
-    const deal=s.kind==='audit'?(s.answer==='veto'?'审计拦下':'放行'):(s.counter?'还价后':'')+(s.answer==='accept'?'签约 · 分得 '+(7-s.share)+' / '+s.share+' 万':'拒签')
+    if(s.day)return '<div><b>第 '+s.day+' 天 · '+routeNames[s.path]+' · '+(s.hit?'命中 +'+s.gain+(m.twist==='finder'?' · 投中者薪资 +2':''):s.picked===null?'平票':'扑空')+'</b><br>'+s.tally.map((n,i)=>routeNames[i]+' '+n+' 票').join('　')+'</div>'
+    if(s.slot!==undefined)return '<div>第 '+s.round+' 班 · '+name(s.seat)+' · '+moduleNames[s.slot]+' 实修 '+signed(s.gain)+(s.rally?'<br>'+moduleNames[s.rally.slot]+' 抢修 '+s.rally.crew+' 人 · 交班 '+signed(s.rally.delta):'')+'</div>'
+    const deal=s.kind==='audit'?(s.answer==='veto'?'审计拦下':'放行'):(s.counter?'还价后':'')+(s.answer==='accept'?'签约 · 分得 '+(7-s.share)+' / '+s.share+' 万'+(s.fresh?' · 首签各 +2':''):'拒签')
     return '<div>第 '+s.round+' 轮 · '+esc(s.card)+'<br>'+name(s.sender)+' 与 '+name(s.receiver)+' · '+deal+'</div>'
   })
   return parts.reverse().join('')

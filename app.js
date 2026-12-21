@@ -210,7 +210,7 @@ function drawRoom(){
   const seats=players.map((p,i)=>`<div class="seat ${p.seat===turn?'active':''}">
     <div class="seatname"><span class="portrait c${p.seat}">${i+1}</span><b>${esc(p.name)}${p.seat===me?'（我）':''}</b></div>
     <small>${!p.online?'已掉线':p.bot?'陪玩':p.seat===host?'房主':'桌友'}</small>
-    ${!p.online&&owner?button('drop'+p.seat,'移出','plain'):`<span class="coins">${p.coins}</span>`}
+    ${!p.online&&owner?button('drop'+p.seat,'移出','plain'):`<span class="coins">${p.champion?'擂主 · ':''}${p.coins}</span>`}
     ${result?'<div class="shown">'+p.dice.map(f=>die(f,f===bid.f||f===spec.flow?.wild)).join('')+'</div>':''}
     </div>`).join('')
   let message='', controls=''
@@ -224,6 +224,10 @@ function drawRoom(){
     if(mine){
       choice=openingBid(bid)
       if(spec.variant==='precision')controls+='<div class="officeRow">'+(players.find(p=>p.seat===me).reroll?button('shake','重摇一颗 · 余 1 次','chip'):'<small>重摇已用</small>')+(bid?button('precision','猜刚好 · 命中扣 2','chip'):'')+'</div>'
+      if(bid&&players.find(p=>p.seat===me).doubleLeft){
+        const canDouble=players.every(p=>![me,bid.seat].includes(p.seat)||p.coins>=2)
+        controls+=button('askDouble',canDouble?'双倍开盅 · 限一次':'双倍开盅需双方至少 2 金','chip',!canDouble)
+      }
       controls+='<div id="picker"></div>'
     }
   }
@@ -251,6 +255,8 @@ document.addEventListener('click',e=>{
   const act=e.target.closest('[data-do]')?.dataset.do
   if(!act)return
   if(['toChat','backDesk','privateGoal','voiceInfo'].includes(act))return deskTools(act)
+  if(act==='askDouble')return confirmAction('callDouble','双倍质疑 '+state.bid.n+' 个 '+state.bid.f+'？','叫够了你扣 2 金，没叫够上家扣 2 金。本局只能用一次。')
+  if(act==='callDouble'){modal.close();return request('call',{double:true})}
   if(act==='precision'||act.startsWith('shake'))return diceAction(act)
   if(act.startsWith('reply-'))return request('reply',{answer:act.slice(6),share:turnDraft.counter})
   if(['broadcast','slot','share','counter'].includes(act.split('-')[0]))return officeClick(act)
@@ -375,7 +381,7 @@ function renderOffice(switcher){
   const selected=yes=>yes?' chosen':''
   const badges=players.map(p=>`<div class="coworker ${turn===p.seat?'active':''}">
     <b>${seatChip(p.seat)}${esc(p.name)}${p.seat===me?' · 我':''}</b>
-    <span class="coins">${p.money}</span> <small>${p.count} 张${p.audit?' · 可审计':''}${p.shield?' · 盾 '+p.shield:''}</small>
+    <span class="coins">${p.money}</span> <small>${p.count} 张${p.raised!=null?' · 注资 '+p.raised:''}${p.audit?' · 可审计':''}${p.shield?' · 盾 '+p.shield:''}</small>
     ${p.online?'':owner?button('drop'+p.seat,'移出','plain'):'掉线'}</div>`).join('')
   const objective=self.objective
   const hand=self.hand.map(x=>{
@@ -389,7 +395,7 @@ function renderOffice(switcher){
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${path}"/></svg>
       <b>${esc(x.name)}</b><span>${esc(x.text)}</span>`,'paper suit-'+x.color+selected(x===card),!mine)
   }).join('')
-  const targets=card?.target?'<div class="officeRow partners">选'+esc(labels.group)+' '+players.filter(p=>p!==self).map(p=>button('target-'+p.seat,seatChip(p.seat)+esc(p.name),'chip'+selected(p.seat===turnDraft.target))).join('')+'</div>':''
+  const targets=card?.target?'<div class="officeRow partners">选'+esc(labels.group)+' '+players.filter(p=>p!==self).map(p=>button('target-'+p.seat,seatChip(p.seat)+esc(p.name)+(card.color==='blue'&&freshPair(me,p.seat)?' · 首签 +2':''),'chip'+selected(p.seat===turnDraft.target))).join('')+'</div>':''
   const skills=self.skill?'<div class="officeRow skillBar">技能 · 限一次'+
     skillsList.map(x=>button('skill-'+x.id,esc(x.name),'chip'+selected(turnDraft.skill===x.id))).join('')+'</div>':'<small>本局技能已用完</small>'
   const mission=!!(c.parts||c.tips),missing=mission&&turnDraft.slot===undefined

@@ -105,6 +105,7 @@ function deskMoney(c,s,labels,self){
   if(s.variant==='audit'){
     const left=c.cash-c.rent
     return '<div class="ledger budget '+(state.result?'retired':left<=0?'risk':'')+'"><div>'+glyph('stamp')+'公司现金 <b>'+c.cash+'</b></div><div>季末扣 <b>'+c.rent+'</b></div><div>我的奖金 <b>'+self.money+'</b></div>'+
+      (s.twist==='rescue'?'<small>注资最高且达 6，存活分红 +3</small>':'')+
       '<small>本季还剩 '+turns+' 手 · '+(left>0?'按当前现金，扣款后剩 '+left:'至少还需 '+(1-left)+' 现金才能过季')+'</small></div>'
   }
   if(s.variant==='bargain'){
@@ -128,7 +129,8 @@ function contractSplit(n){
 }
 function diceTray(spec,player,bid){
   const wild=spec.flow?.wild
-  return '<div class="diceMat">'+(wild?'<div class="wildBanner">'+die(wild)+' 万能点 · 叫 1 时只数 1</div>':'')+
+  const bounty=bid&&state.players.some(p=>p.champion&&p.seat===bid.seat)
+  return '<div class="diceMat">'+(bounty?'<div class="wildBanner">擂主叫骰 · 质疑成功对方扣 2 金</div>':wild?'<div class="wildBanner">'+die(wild)+' 万能点 · 叫 1 时只数 1</div>':'')+
     '<div class="bid">'+(bid?who(bid.seat)+' 叫了 <strong>'+bid.n+' 个</strong> '+die(bid.f):'本轮还没人叫骰')+'</div>'+
     '<div class="hand"><small>我的暗骰</small>'+player.dice.map(f=>die(f,!!bid&&(f===bid.f||f===wild))).join('')+'</div>'+
     (bid?'<small>手里有 '+player.dice.filter(f=>f===bid.f||f===wild).length+' 颗符合上一手</small>':'')+'</div>'
@@ -176,8 +178,8 @@ function fuseActions(opts,bury){
     return button((scan?'tbl-go-':'tbl-select-')+x.key,'<b>'+label+'</b><small>'+note+'</small>',
       'option '+(x===selected?'picked':''))
   }).join('')
-  return '<div class="callout">'+(bury?'防爆服已消耗，选一处藏回炸弹':'扫描立即生效，抽牌与换顶需确认')+'</div><div class="pickrow">'+cards+'</div>'+
-    sendChoice(selected?(bury?'确认藏入第 '+(selected.depth+1)+' 张':selected.key==='cut'?'确认换顶并抽牌':'确认抽一张'):bury?'请选择藏牌位置':'请选择行动',!selected)
+  return '<div class="callout">'+(bury?'防爆服已消耗，选一处藏回炸弹':opts.some(o=>o.key==='pass')?'花 1 星章可跳过 · 扫描立即生效':'扫描立即生效，抽牌与换顶需确认')+'</div><div class="pickrow">'+cards+'</div>'+
+    sendChoice(selected?(bury?'确认藏入第 '+(selected.depth+1)+' 张':selected.key==='pass'?'花 1 星章 · 传给下家':selected.key==='cut'?'确认换顶并抽牌':'确认抽一张'):bury?'请选择藏牌位置':'请选择行动',!selected)
 }
 
 // A local draft is disposable. No network action, locked choice or consumed
@@ -203,14 +205,14 @@ function draftNote(){
     const fallback=Math.max(0,c.cash+pool(ability)+pool(s.fallback)-due)
     if(s.variant==='audit')return '弃牌后现金 '+fallback+(due?'（已扣季末开支）':'')+(ability?' · 技能照用':'')
     if(s.variant==='bargain'){
-      if(card?.color==='blue')return '签约我得 '+(7-(d.share??3))+' 万，拒签我得 1 万'+(ability?'（另计技能）':'')
+      if(card?.color==='blue')return '签约我得 '+(7-(d.share??3)+(freshPair(me,d.target)?2:0))+' 万，拒签我得 1 万'+(ability?'（另计技能）':'')
       return '弃牌注资后公共资金 '+fallback+' 万'
     }
     if(s.variant==='chase'){
       if(d.slot!==undefined&&d.slot===self.tip)return '这里已被你的线索排除，确认还要去吗？'
       if(d.slot!==undefined&&c.tips.some(x=>x.endsWith(routeNames[d.slot])))return '公开情报已排除此地，可改选其他地点'
       const after=Math.max(0,c.cash+pool(ability)+pool(card))
-      return (card?'出牌后':'当前')+'还差 '+Math.max(0,c.threshold-after)+' 条线索 · 堵对另加 '+players.length*2
+      return (card?'出牌后':'当前')+'还差 '+Math.max(0,c.threshold-after)+' 条线索 · 堵对另加 '+players.length*2+(s.twist==='finder'?'，投中薪资 +2':'')
     }
     if(s.variant==='systems'){
       if(d.slot===undefined)return '先选舱段，才能计算实修'
@@ -227,6 +229,7 @@ function draftNote(){
   if(!x)return
   if(s.layout==='voyage'){
     const bank=self.bank+self.loot
+    if(x.key==='stash')return '金库增至 '+(self.bank+2)+' 金，船上还剩 '+(self.loot-3)+' 金'
     if(x.key==='sail')return '若沉船会丢 '+self.loot+' 金，金库保留 '+self.bank+' 金'
     return players.filter(p=>p.sailing).length===1?'独自返航后金库 '+(bank+b.bounty)+' 金':'结伴返航后金库 '+bank+' 金，独返 '+(bank+b.bounty)+' 金'
   }
@@ -236,15 +239,16 @@ function draftNote(){
     if(x.role==='oracle'&&['spy','regent'].every(k=>target.used.includes(k)))return '目标已用过摄政王和刺客，预言无法命中'
     if(x.role==='envoy'&&target.used.includes('envoy'))return '对方已用过使节，本轮无法互选'
     const effect={regent:'独派 +6，撞角 +1',knight:'自得 3 分，保护两人',spy:'最多夺 '+Math.min(3,target?.prestige||0)+' 分',envoy:'互选额外 +4',oracle:'猜中额外 +5',bard:'按出场角色种类得分'}[x.role]
-    return effect+(bonus?' · 另加受宠 '+bonus+' 分':'')
+    return effect+(bonus?(s.twist==='intrigue'?' · 独宠才加 ':' · 另加受宠 ')+bonus+' 分':'')
   }
-  if(s.layout==='mine')return (x.mask?'铺路':x.key.startsWith('probe')?'探门':x.key.startsWith('blast')?'拆路':'弃换')+'后剩 '+(b.left-1)+' 步'+(b.left===1?' · 最后一步':'')
+  if(s.layout==='mine')return (x.mask?'铺路':x.key.startsWith('probe')?'探门':x.key.startsWith('blast')?'拆路':'弃换')+'后剩 '+(b.left-1)+' 步'+(x.mask&&b.supplies?' · 首通空门另补 3 步':b.left===1?' · 最后一步':'')
   if(s.layout==='spotlight'){
-    if(b.stage!=='vote')return x.key==='pass'?'跳过本题，交给下位主持人':'公开这道题，全桌一起投票'
+    if(b.stage!=='vote')return x.key==='pass'?'跳过本题，交给下位主持人':x.rare?'冷门题 · 恰好一票得 2 分':'公开这道题，全桌一起投票'
     return (x.key==='abstain'?'弃权不计票':'匿名投票')+' · 提交后还等 '+players.filter(p=>p!==self&&!p.locked).length+' 人'
   }
   if(s.layout==='fuse'){
     if(b.stage==='bury')return '从牌顶数第 '+(x.depth+1)+' 张 · 仅你知道'
+    if(x.key==='pass')return '不抽牌，剩 '+(self.stars-1)+' 星章，牌顶不变'
     const top=self.peek?.[x.key==='cut'?1:0]
     if(top==='炸弹')return self.armor?'会消耗防爆服，随后藏回炸弹':'会失去 1 生命'+(self.life===1?'，本局结束':'')
     if(top)return '预计抽到'+top+(x.key==='cut'?' · 消耗换顶':'')

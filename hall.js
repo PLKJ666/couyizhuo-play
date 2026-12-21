@@ -52,7 +52,12 @@ const shopNames={
 }
 function shopEntry(s){
   const x=shopNames[s.game]
-  return x?.version===s.version?x:null
+  if(x?.version===s.version)return x
+  if(x&&s.twist&&s.version===x.version.replace('.0.0','.1.0')){
+    const change=s.game==='besties'?'两圈匿名票选，不能自投。按总分评出气氛王，允许并列。':x.change
+    return {...x,version:s.version,change}
+  }
+  return null
 }
 function shelfLabel(s){
   const x=shopEntry(s)
@@ -64,7 +69,7 @@ function comparison(s){
   if(!x)return ''
   return '<div class="comparison"><strong>'+(x.old?'原「'+esc(x.old)+'」':'相似玩法 · 《'+esc(x.ref)+'》')+'</strong>'+
     '<span lang="en">'+esc(x.en)+'</span>'+
-    (x.shared?'<p>共同玩法 · '+esc(x.shared)+'</p>':'')+'<p>'+esc(x.change)+'</p></div>'
+    (x.shared?'<p>共同玩法 · '+esc(x.shared)+'</p>':'')+'<p>'+esc(x.change)+'</p>'+(s.twist?'<p><b>本桌进阶</b> · '+esc(s.help.at(-1))+'</p>':'')+'</div>'
 }
 function searchKey(value){
   return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')

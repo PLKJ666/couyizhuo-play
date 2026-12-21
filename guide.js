@@ -114,7 +114,30 @@ const lessonBook={
 }
 function lessonFor(spec){
   const lesson=lessonBook[spec.game]
-  return lesson?.version===spec.version?lesson:null
+  if(lesson?.version===spec.version)return lesson
+  if(!lesson||!spec.twist||spec.version!==lesson.version.replace('.0.0','.1.0'))return null
+  const next={...lesson,steps:[...lesson.steps],drills:[...lesson.drills],version:spec.version,
+    watch:lesson.watch,labels:[...lesson.labels,'进阶玩法']}
+  if(spec.game==='crown'){
+    next.watch='每位廷臣只能用一次。受宠容易撞角，也可以派禁卫赌一手护驾。'
+    next.steps[0]='只有独自派出受宠廷臣，才能拿额外 2 声望。'
+    next.drills[0]=['两人同派摄政王 · 本轮受宠','不算其他角色影响，每人得几分？',['1 分','3 分'],0,'撞牌只得 1 分，受宠也要独享才加分。']
+  }
+  if(spec.game==='besties'){
+    next.watch='锁定后不能改票。平分可以并列，全桌都没得票就无人当选。'
+    next.goal='轮流主持两圈，总分最高的人当选气氛王。'
+    next.steps[0]='选普通题或冷门题，也可以跳过本次主持。'
+    next.drills[1]=['主持人选了冷门题','我刚好收到一票，得几分？',['1 分','2 分'],1,'只有刚好一票才额外加一分。']
+  }
+  if(spec.game==='boss-run')next.steps[2]=next.steps[2].replace('× 20','× 22')
+  if(spec.game==='money-trail')next.drills[0]=[next.drills[0][0],'不算首签奖励，合同里你分多少？',...next.drills[0].slice(2)]
+  if(spec.game==='time-bomb'){
+    next.steps[1]='选择抽牌或换顶。也可花星章把牌顶留给下家。'
+    next.watch='跳过抽牌会少 1 分。有人生命归零或牌堆抽空时立即结算。'
+  }
+  if(spec.game==='dice')next.steps[2]='普通质疑时，够数你扣 1 金，不够上家扣 1 金。'
+  if(spec.game==='pirates')next.steps[1]='暗选探险、返航，或在有足够金币时寄存并留船。'
+  return next
 }
 const hintKey=s=>'tips.'+s.game+'.'+s.version
 const hintsOn=s=>localStorage.getItem(hintKey(s))!=='off'
@@ -260,11 +283,11 @@ function coachStep(s,lesson){
     }
     if(plan.key){
       const confirm={
-        pirates:plan.key==='port'?'返航会把船上金币存进金库。确认后不能改。':'继续探险会承担本航的风险。确认后不能改。',
+        pirates:plan.key==='stash'?'寄存入库 2 金，剩下的继续冒险。':plan.key==='port'?'返航会把船上金币存进金库。确认后不能改。':'继续探险会承担本航的风险。确认后不能改。',
         besties:b.stage==='vote'?'确认后锁票，全桌只看见票数。':'确认后执行所选操作，出题会让全桌看到题目。',
         crown:'核对派出人选，确认后本局不能再用这位廷臣。',
-        miners:'核对操作和位置，确认后矿灯会少一步。',
-        'time-bomb':b.stage==='bury'?'确认藏回位置后轮到下一人。':plan.key==='draw'?'确认后立即抽牌，抽到炸弹会自动检查防爆服。':'换顶会把第一张移到底部，接着抽牌。'
+        miners:b.supplies?'行动消耗一步。首次接通空门能补灯。':'核对操作和位置，确认后矿灯会少一步。',
+        'time-bomb':plan.key==='pass'?'本局只有一次，确认后立刻轮到下家。':b.stage==='bury'?'确认藏回位置后轮到下一人。':plan.key==='draw'?'确认后立即抽牌，抽到炸弹会自动检查防爆服。':'换顶会把第一张移到底部，接着抽牌。'
       }
       return [confirm[s.game],'.dock']
     }
@@ -279,6 +302,7 @@ function coachStep(s,lesson){
       case 'pirates':return ['选返航存钱或继续探险。只有独自返航才有悬赏。','.pickrow']
       case 'time-bomb':{
         if(b.stage==='bury')return ['防爆服已生效。选个位置把炸弹藏回去。','.pickrow']
+        if(options.some(x=>x.key==='pass'))return ['可以花 1 星章把风险留给下家。','.pickrow']
         const move=options.some(x=>x.key==='cut')?'选抽牌或换顶，再确认。':'选抽牌，再确认。'
         return [move+(options.some(x=>x.key==='scan')?'扫描会立即消耗次数。':self.peek?.length?'扫描后仍然要抽牌。':''),'.pickrow']
       }
